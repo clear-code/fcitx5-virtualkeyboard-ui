@@ -21,6 +21,24 @@ if (ENABLE_X11)
         XCB::AUX XCB::ICCCM XCB::XINERAMA XCB::RANDR XCB::EWMH)
 endif()
 
+# The JSON keyboard layout loader is built as its own static library while the
+# custom layout support is still not used by the virtual keyboard addon: no
+# language keyboard nor CustomKeyboard creates a KeyboardLayout yet. Building it
+# here keeps the loader compiled in every ENABLE_CUSTOM_LAYOUT configuration,
+# including the ones with BUILD_TESTING=OFF, and gives the tests a single place
+# to link it from. Link it into virtualkeyboardui once the keyboards start
+# loading their layout files.
+if (ENABLE_CUSTOM_LAYOUT)
+    add_library(virtualkeyboardlayout STATIC virtualkeyboardlayout.cpp)
+    target_include_directories(virtualkeyboardlayout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
+    target_compile_definitions(virtualkeyboardlayout PUBLIC USE_CUSTOM_LAYOUT=1)
+    target_link_libraries(virtualkeyboardlayout
+        Fcitx5::Core
+        PkgConfig::Cairo PkgConfig::Pango
+        PkgConfig::JsonC
+        ${FMT_TARGET})
+endif()
+
 add_library(virtualkeyboardui MODULE
     classicui.cpp window.cpp theme.cpp inputwindow.cpp virtualkeyboard.cpp virtualkeygeneral.cpp
     virtualkeyboardi18n.cpp virtualkeyboardanthy.cpp virtualkeyboardpinyin.cpp virtualkeyboardrussian.cpp
@@ -48,6 +66,12 @@ if (ENABLE_X11)
     # this target, same as the classicui bundled in Fcitx5 does. Fcitx 5.1.6
     # includes the header unconditionally and ignores this definition.
     target_compile_definitions(virtualkeyboardui PRIVATE FCITX_XCB_EWMH)
+endif()
+if (ENABLE_CUSTOM_LAYOUT)
+    # Same definition as the loader library and the tests use, so that the
+    # USE_CUSTOM_LAYOUT guarded parts of the headers describe the same classes
+    # everywhere. Nothing in the addon refers to them yet.
+    target_compile_definitions(virtualkeyboardui PRIVATE USE_CUSTOM_LAYOUT=1)
 endif()
 install(TARGETS virtualkeyboardui DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 configure_file(virtualkeyboardui.conf.in.in virtualkeyboardui.conf.in @ONLY)

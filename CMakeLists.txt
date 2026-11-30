@@ -8,6 +8,7 @@ set(CMAKE_MODULE_PATH ${ECM_MODULE_PATH} "${CMAKE_CURRENT_SOURCE_DIR}/cmake" ${C
 include(FeatureSummary)
 include(GNUInstallDirs)
 include(ECMUninstallTarget)
+include(CTest)
 
 set(REQUIRED_FCITX5_VERSION 5.1.6)
 find_package(Fcitx5Core "${REQUIRED_FCITX5_VERSION}" REQUIRED)
@@ -33,6 +34,13 @@ pkg_check_modules(GioUnix IMPORTED_TARGET gio-unix-2.0)
 option(ENABLE_X11 "Enable X11 support" On)
 option(ENABLE_WAYLAND "Enable wayland support" On)
 option(INSTALL_THEME "Install theme files" Off)
+option(ENABLE_CUSTOM_LAYOUT "Use custom keyboard layout files (JSON)" Off)
+
+# json-c is only needed by the JSON keyboard layout loader, so it is not
+# looked at nor linked when the custom layout support is disabled.
+if (ENABLE_CUSTOM_LAYOUT)
+    pkg_check_modules(JsonC REQUIRED IMPORTED_TARGET json-c)
+endif()
 
 if (ENABLE_X11)
     set(REQUIRED_XKBCOMMON_COMPONENTS ${REQUIRED_XKBCOMMON_COMPONENTS} X11)
@@ -58,5 +66,8 @@ configure_file(${CMAKE_CURRENT_SOURCE_DIR}/config.h.in ${CMAKE_CURRENT_BINARY_DI
 include_directories(${CMAKE_CURRENT_BINARY_DIR})
 
 add_subdirectory(src)
+if (ENABLE_CUSTOM_LAYOUT AND BUILD_TESTING)
+    add_subdirectory(test)
+endif()
 
 feature_summary(WHAT ALL FATAL_ON_MISSING_REQUIRED_PACKAGES)
