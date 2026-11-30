@@ -197,6 +197,14 @@ void ClassicUI::resume() {
                 auto &icEvent = static_cast<InputContextEvent &>(event);
                 ui->updateCursor(icEvent.inputContext());
                 ui->updateCurrentInputMethod(icEvent.inputContext());
+                // The text-input protocol tells us only that a field gained
+                // focus, so this is where an on-screen keyboard has to be
+                // asked for. Request it for the focused input context through
+                // the core's user-interface update queue; the queued update
+                // runs after this event, when the input context already has
+                // focus.
+                icEvent.inputContext()->updateUserInterface(
+                    UserInterfaceComponent::InputPanel);
             }
         }));
     eventHandlers_.emplace_back(instance_->watchEvent(
