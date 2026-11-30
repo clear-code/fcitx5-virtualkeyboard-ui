@@ -1,4 +1,5 @@
 set(FCITX_WAYLAND_CORE_SOURCES
+    borrowed_display.cpp
     display.cpp
     outputinfomation.cpp
     wl_buffer.cpp

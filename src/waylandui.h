@@ -8,11 +8,13 @@
 #define _FCITX_UI_CLASSIC_WAYLANDUI_H_
 
 #include <cairo/cairo.h>
+#include "borrowed_display.h"
 #include "classicui.h"
 #include "config.h"
-#include "display.h"
+#include "fcitx-utils/trackableobject.h"
 #include "waylandpointer.h"
 #include "wl_pointer.h"
+#include "wl_seat.h"
 
 #ifdef CAIRO_EGL_FOUND
 
@@ -47,7 +49,7 @@ public:
 
     ClassicUI *parent() const { return parent_; }
     const std::string &name() const { return name_; }
-    wayland::Display *display() const { return display_; }
+    wayland::BorrowedDisplay *display() const { return display_.get(); }
     void update(UserInterfaceComponent component,
                 InputContext *inputContext) override;
     void suspend() override;
@@ -58,13 +60,26 @@ public:
 
 private:
     void setupInputWindow();
+    void maybeCreatePointer();
+    void applyPendingUpdate();
 
     ClassicUI *parent_;
     std::string name_;
-    wayland::Display *display_;
+    // Borrowed wl_display registry manager. Declared before the objects
+    // that use its globals, so it is destroyed after inputWindow_ and
+    // pointer_.
+    std::unique_ptr<wayland::BorrowedDisplay> display_;
     ScopedConnection panelConn_, panelRemovedConn_;
+    // The seat the current pointer_ was created from; nullptr when no
+    // pointer exists. Non-selected seats do not affect pointer_.
+    wayland::WlSeat *pointerSeat_ = nullptr;
     std::unique_ptr<WaylandPointer> pointer_;
     std::unique_ptr<WaylandInputWindow> inputWindow_;
+    // Last input panel update received before the window or panel could
+    // be created during the asynchronous initialization; applied once
+    // both exist. Trackable, so a destroyed InputContext is simply
+    // skipped.
+    TrackableObjectReference<InputContext> pendingUpdate_;
 
     bool hasEgl_ = false;
 #ifdef CAIRO_EGL_FOUND

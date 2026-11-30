@@ -104,18 +104,78 @@ WaylandInputWindow::WaylandInputWindow(WaylandUI *ui)
     initPanel();
 }
 
+WaylandInputWindow::~WaylandInputWindow() {
+    // Release the panel surface before the wl_surface it references, and
+    // destroy the window (whose signals own the lambdas capturing this)
+    // inside the destructor body, before the remaining members.
+    resetPanel();
+    window_.reset();
+}
+
 void WaylandInputWindow::initPanel() {
+    if (!panelWanted_) {
+        // No input panel surface is needed by the current request; do not
+        // recreate the surface just because a global arrived.
+        return;
+    }
     if (!window_->surface()) {
         window_->createWindow();
+        if (!window_->surface()) {
+            // The compositor is still missing; retry on its arrival.
+            return;
+        }
+    }
+    wayland::WlOutput *output = nullptr;
+    if (hasVirtualKeyboard()) {
+        // A toplevel panel needs an output. With none bound, release any
+        // existing panel and wait: the globalCreated handler retries
+        // when an output appears.
+        output = ui_->display()->output();
+        if (!output) {
+            resetPanel();
+            return;
+        }
+    }
+    if (panelSurface_ && panelOutput_ == output) {
         return;
+    }
+    auto panel = ui_->display()->getGlobal<wayland::ZwpInputPanelV1>();
+    if (!panel) {
+        return;
+    }
+    // First setup or the selected output changed: rebuild the panel
+    // surface for the new selection.
+    panelSurface_.reset();
+    panelOutput_ = nullptr;
+    panelSurface_.reset(panel->getInputPanelSurface(window_->surface()));
+    panelOutput_ = output;
+    if (output) {
+        panelSurface_->setToplevel(output, 0);
+    } else {
+        panelSurface_->setOverlayPanel();
     }
 }
 
-void WaylandInputWindow::resetPanel() { panelSurface_.reset(); }
+void WaylandInputWindow::resetPanel() {
+    panelSurface_.reset();
+    panelOutput_ = nullptr;
+}
 
 void WaylandInputWindow::update(fcitx::InputContext *ic) {
     const auto oldVisible = visible();
     InputWindow::update(ic);
+
+    // Record only the current request. A panel is needed while the
+    // update is for a visible wayland input context; clear a stale
+    // request on hide, a null input context, or a non-wayland frontend.
+    // Keep it while only a required global is missing, so its arrival
+    // retries through initPanel().
+    const bool panelWanted =
+        ic && visible() && ic->frontend() == std::string_view("wayland");
+    panelWanted_ = panelWanted;
+    if (!panelWanted) {
+        resetPanel();
+    }
 
     if (!oldVisible && !visible()) {
         return;
@@ -123,27 +183,12 @@ void WaylandInputWindow::update(fcitx::InputContext *ic) {
 
     if (!visible()) {
         window_->hide();
-        panelSurface_.reset();
         window_->destroyWindow();
         return;
     }
 
     assert(!visible() || ic != nullptr);
     initPanel();
-    if (ic->frontend() == std::string_view("wayland")) {
-        auto panel = ui_->display()->getGlobal<wayland::ZwpInputPanelV1>();
-        if (!panel) {
-            return;
-        }
-        if (!panelSurface_) {
-            panelSurface_.reset(
-                panel->getInputPanelSurface(window_->surface()));
-            if (hasVirtualKeyboard())
-                panelSurface_->setToplevel(ui_->display()->output(), 0);
-            else
-                panelSurface_->setOverlayPanel();
-        }
-    }
     if (!panelSurface_) {
         return;
     }

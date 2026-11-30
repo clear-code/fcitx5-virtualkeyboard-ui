@@ -10,10 +10,10 @@
 #include "fcitx-utils/charutils.h"
 #include "fcitx-utils/stringutils.h"
 #include "config.h"
-#include "display.h"
 #include "waylandinputwindow.h"
 #include "waylandshmwindow.h"
 #include "wl_compositor.h"
+#include "wl_output.h"
 #include "wl_seat.h"
 #include "wl_shell.h"
 #include "wl_shm.h"
@@ -68,48 +68,69 @@ static inline EGLDisplay getEGLDisplay(EGLenum platform,
 
 WaylandUI::WaylandUI(ClassicUI *parent, const std::string &name,
                      wl_display *display)
-    : parent_(parent), name_(name), display_(static_cast<wayland::Display *>(
-                                        wl_display_get_user_data(display))) {
-#ifdef CAIRO_EGL_FOUND
-    hasEgl_ = initEGL();
-#endif
+    : parent_(parent), name_(name),
+      display_(std::make_unique<wayland::BorrowedDisplay>(display)) {
+    // Subscribe before requesting, so already announced globals and later
+    // arrivals go through the same idempotent setup paths in any order.
+    panelConn_ = display_->globalCreated().connect(
+        [this](const std::string &interface, const std::shared_ptr<void> &) {
+            if (interface == wayland::WlCompositor::interface ||
+                interface == wayland::WlShm::interface) {
+                setupInputWindow();
+            } else if (interface == wayland::ZwpInputPanelV1::interface ||
+                       interface == wayland::WlOutput::interface) {
+                if (inputWindow_) {
+                    inputWindow_->initPanel();
+                    applyPendingUpdate();
+                }
+            } else if (interface == wayland::WlSeat::interface) {
+                maybeCreatePointer();
+            }
+        });
+    panelRemovedConn_ = display_->globalRemoved().connect(
+        [this](const std::string &interface,
+               const std::shared_ptr<void> &object) {
+            if (interface == wayland::ZwpInputPanelV1::interface) {
+                if (inputWindow_) {
+                    inputWindow_->resetPanel();
+                }
+            } else if (interface == wayland::WlOutput::interface) {
+                // The removed output is already excluded from output():
+                // re-select a remaining one or release the panel.
+                if (inputWindow_) {
+                    inputWindow_->initPanel();
+                }
+            } else if (interface == wayland::WlSeat::interface) {
+                auto *seat = static_cast<wayland::WlSeat *>(object.get());
+                if (seat == pointerSeat_) {
+                    pointer_.reset();
+                    pointerSeat_ = nullptr;
+                    maybeCreatePointer();
+                }
+            }
+        });
+
     display_->requestGlobals<wayland::WlCompositor>();
     display_->requestGlobals<wayland::WlShm>();
     display_->requestGlobals<wayland::WlSeat>();
     display_->requestGlobals<wayland::ZwpInputPanelV1>();
-    panelConn_ = display_->globalCreated().connect(
-        [this](const std::string &name, const std::shared_ptr<void> &) {
-            if (name == wayland::ZwpInputPanelV1::interface) {
-                if (inputWindow_) {
-                    inputWindow_->initPanel();
-                }
-            } else if (name == wayland::WlCompositor::interface ||
-                       name == wayland::WlShm::interface) {
-                setupInputWindow();
-            } else if (name == wayland::WlSeat::interface) {
-                auto seat = display_->getGlobal<wayland::WlSeat>();
-                if (seat) {
-                    pointer_ = std::make_unique<WaylandPointer>(seat.get());
-                }
-            }
-        });
-    panelRemovedConn_ = display_->globalRemoved().connect(
-        [this](const std::string &name, const std::shared_ptr<void> &) {
-            if (name == wayland::ZwpInputPanelV1::interface) {
-                if (inputWindow_) {
-                    inputWindow_->resetPanel();
-                }
-            }
-        });
-    auto seat = display_->getGlobal<wayland::WlSeat>();
-    if (seat) {
-        pointer_ = std::make_unique<WaylandPointer>(seat.get());
-    }
-    display_->sync();
+
+#ifdef CAIRO_EGL_FOUND
+    hasEgl_ = initEGL();
+#endif
+
+    // Catch up with globals bound during the requests above; every path
+    // here is idempotent.
     setupInputWindow();
+    maybeCreatePointer();
 }
 
 WaylandUI::~WaylandUI() {
+    // Stop reacting to globals before tearing anything down.
+    panelConn_.disconnect();
+    panelRemovedConn_.disconnect();
+    inputWindow_.reset();
+    pointer_.reset();
 #ifdef CAIRO_EGL_FOUND
     if (argbDevice_) {
         cairo_device_destroy(argbDevice_);
@@ -122,6 +143,39 @@ WaylandUI::~WaylandUI() {
         eglReleaseThread();
     }
 #endif
+    // display_ and the proxies it bound are declared before the objects
+    // above, so they are destroyed after this function returns.
+}
+
+void WaylandUI::maybeCreatePointer() {
+    if (pointer_) {
+        return;
+    }
+    auto seat = display_->getGlobal<wayland::WlSeat>();
+    if (!seat) {
+        return;
+    }
+    pointerSeat_ = seat.get();
+    pointer_ = std::make_unique<WaylandPointer>(seat.get());
+}
+
+void WaylandUI::applyPendingUpdate() {
+    if (parent_->suspended() || !inputWindow_) {
+        return;
+    }
+    auto *inputContext = pendingUpdate_.get();
+    if (!inputContext) {
+        return;
+    }
+    pendingUpdate_ = TrackableObjectReference<InputContext>();
+    if (!inputContext->hasFocus()) {
+        return;
+    }
+    inputWindow_->update(inputContext);
+    if (!inputWindow_->hasPanel()) {
+        // A required global may still be missing; retry on its arrival.
+        pendingUpdate_ = inputContext->watch();
+    }
 }
 
 #ifdef CAIRO_EGL_FOUND
@@ -148,7 +202,8 @@ bool WaylandUI::initEGL() {
     EGLint *context_attribs = nullptr;
     EGLint api = EGL_OPENGL_API;
 
-    eglDisplay_ = getEGLDisplay(EGL_PLATFORM_WAYLAND_KHR, *display_, nullptr);
+    eglDisplay_ = getEGLDisplay(EGL_PLATFORM_WAYLAND_KHR, display_->display(),
+                                nullptr);
 
     if (eglInitialize(eglDisplay_, &major, &minor) != EGL_TRUE) {
         return false;
@@ -219,12 +274,33 @@ cairo_surface_t *WaylandUI::createEGLCairoSurface(EGLSurface surface, int width,
 
 void WaylandUI::update(UserInterfaceComponent component,
                        InputContext *inputContext) {
-    if (inputWindow_ && component == UserInterfaceComponent::InputPanel) {
-        inputWindow_->update(inputContext);
+    if (component != UserInterfaceComponent::InputPanel) {
+        return;
+    }
+    if (!inputWindow_) {
+        // The window may only appear later through global events; keep a
+        // trackable reference so this update is applied once it exists.
+        pendingUpdate_ = inputContext
+                             ? inputContext->watch()
+                             : TrackableObjectReference<InputContext>();
+        return;
+    }
+    inputWindow_->update(inputContext);
+    if (inputWindow_->hasPanel()) {
+        pendingUpdate_ = TrackableObjectReference<InputContext>();
+    } else {
+        // The input panel surface may only become creatable after another
+        // global (wl_output or zwp_input_panel_v1) arrives.
+        pendingUpdate_ = inputContext
+                             ? inputContext->watch()
+                             : TrackableObjectReference<InputContext>();
     }
 }
 
-void WaylandUI::suspend() { inputWindow_.reset(); }
+void WaylandUI::suspend() {
+    inputWindow_.reset();
+    pendingUpdate_ = TrackableObjectReference<InputContext>();
+}
 
 void WaylandUI::resume() { setupInputWindow(); }
 
@@ -243,6 +319,7 @@ void WaylandUI::setupInputWindow() {
     }
     inputWindow_ = std::make_unique<WaylandInputWindow>(this);
     inputWindow_->initPanel();
+    applyPendingUpdate();
 }
 
 std::unique_ptr<WaylandWindow> WaylandUI::newWindow() {
