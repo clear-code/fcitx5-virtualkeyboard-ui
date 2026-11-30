@@ -5,9 +5,46 @@
  *
  */
 #include "virtualkeygeneral.h"
+#include <fcitx-utils/utf8.h>
+#include <optional>
 #include <pango/pangocairo.h>
 
 namespace fcitx::classicui {
+
+namespace {
+
+/// Text to commit for a key whose only modifier state is Shift. This is a
+/// Shift-only fallback written with reference to the core's
+/// WaylandIMServerBase::mayCommitAsText() (waylandimserverbase.cpp); the
+/// conditions below are not identical to it. Such a key carries a modifier
+/// state, so waylandim's forwardKeyDelegate() cannot use the raw-code path
+/// for it and can only send a keysym, which some text-input-v1 clients
+/// (e.g. weston-editor) ignore for printable keysyms.
+/// Returns nothing for keys that are not such text keys, so the caller
+/// keeps the existing forwardKey() path for them.
+std::optional<std::string> printableTextOfShiftOnlyKey(const Key &key) {
+    // Only Shift-modified keys; unmodified keys keep the raw-code path.
+    if (key.states() != KeyStates(KeyState::Shift)) {
+        return std::nullopt;
+    }
+    const uint32_t utf32 = Key::keySymToUnicode(key.sym());
+    // UCS4IsValid() rejects values that are not Unicode scalar values
+    // (>= 0x110000 and the surrogates). keySymToUnicode() already applies
+    // it to code points encoded in Unicode keysyms (0x01000000+), but the
+    // Latin-1 and `sym & 0x7f` paths bypass it, and it also returns a
+    // non-zero value not only for printable characters: it maps
+    // BackSpace/Tab/Linefeed/Clear/Return/Escape/KP_Tab/KP_Enter/
+    // KP_Equal/Delete keysyms to C0/DEL control characters by `sym & 0x7f`.
+    // So reject control characters by code point (C0, DEL, C1) as well,
+    // instead of a fixed list.
+    if (!utf32 || !utf8::UCS4IsValid(utf32) || utf32 < 0x20 ||
+        utf32 == 0x7f || (utf32 >= 0x80 && utf32 <= 0x9f)) {
+        return std::nullopt;
+    }
+    return utf8::UCS4ToUTF8(utf32);
+}
+
+} // namespace
 
 const char* NormalKey::label(VirtualKeyboard *keyboard) const {
     if (!keyboard->isShiftOn() || upperLabel_.empty()) {
@@ -19,12 +56,35 @@ const char* NormalKey::label(VirtualKeyboard *keyboard) const {
 void NormalKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) {
     FCITX_KEYBOARD() << "NormalKey pushed: " << label(keyboard);
 
+    if (!inputContext || !inputContext->hasFocus()) {
+        return;
+    }
+
+    const auto key = convert(keyboard->isShiftOn());
+
     if (keyboard->isShiftOn()) {
         keyboard->sendShiftModifierToIM(inputContext, false);
     }
 
-    auto event = KeyEvent(inputContext, convert(keyboard->isShiftOn()), isRelease);
-    inputContext->virtualKeyEvent(event);
+    // Handle the key the same way as the Full mode of the virtual keyboard
+    // built in Fcitx 5.1.24: let IM process the key, and forward the key
+    // without KeyState::Virtual to the application only when IM does not
+    // process it.
+    auto event = VirtualKeyboardEvent(inputContext, isRelease, 0);
+    event.setKey(key);
+    const auto hasProcessedInIME = inputContext->keyEvent(*event.toKeyEvent());
+    if (!hasProcessedInIME) {
+        if (const auto text = printableTextOfShiftOnlyKey(key)) {
+            // Commit the character of the converted keysym, not the label,
+            // and only on key-press; the matching release must neither
+            // commit nor forward again.
+            if (!isRelease) {
+                inputContext->commitString(*text);
+            }
+        } else {
+            inputContext->forwardKey(key, isRelease, 0);
+        }
+    }
 
     if (keyboard->isShiftOn()) {
         keyboard->sendShiftModifierToIM(inputContext, true);
