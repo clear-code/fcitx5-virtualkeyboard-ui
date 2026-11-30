@@ -19,10 +19,11 @@ Currently following languages/layouts are supported:
 
 ## Prerequisites
 
-Currently some patches are required to Fcitx5:
-
 * For fcitx5-virtualkeyboard-ui `master` branch:
-  * [fcitx5 5.0.14+virtual-keyboard-prerequisites](https://github.com/clear-code/fcitx5/tree/5.0.14%2Bvirtual-keyboard-prerequisites)
+  * Fcitx5 5.1.6 or later is required (`REQUIRED_FCITX5_VERSION` in CMakeLists.txt).
+    5.1.6 is the adopted lower bound of this branch; it is not claimed to be the
+    absolute minimum version. No patches to Fcitx5 itself are assumed by the
+    current implementation.
 * For fcitx5-virtualkeyboard-ui `fcitx-5.0.8` branch:
   * [fcitx5 5.0.8+virtual-keyboard-prerequisites](https://github.com/clear-code/fcitx5/tree/5.0.8%2Bvirtual-keyboard-prerequisites)
 
@@ -38,6 +39,23 @@ $ cmake -B build
 $ cmake --build build
 $ cmake --install build
 ```
+
+## Verified range
+
+This integration candidate branch (based on `master`, not yet merged into it)
+has been runtime-tested with the built-in keyboard layouts at commit `dd20fcd`,
+against Fcitx5 5.1.6 and 5.1.24, on a PC with Weston 13 driven by a virtual
+mouse. Real devices and real touch input are not verified.
+
+X11 support was only build-verified: with `ENABLE_X11=ON` the module compiles
+and links against the Fcitx5 5.1.6 / 5.1.24 public headers (this requires the
+`FCITX_XCB_EWMH` definition, as the bundled classicui in Fcitx5 also uses).
+X11 runtime behavior has not been tested at all.
+
+When running under Weston, launching fcitx5 with
+`--ui virtualkeyboardui --disable classicui` avoids binding the input panel twice
+(the built-in classicui and this module). That is a setting for the current
+Weston test setup, not a product configuration asserted for all environments.
 
 ## Example Configuration
 
