@@ -96,6 +96,9 @@ bool VirtualKeyboard::syncState() {
         setI18nKeyboard(newI18nKeyboard);
         return true;
     }
+    if (newI18nKeyboard) {
+        delete newI18nKeyboard;
+    }
 
     auto curImName = instance_->currentInputMethod();
 
