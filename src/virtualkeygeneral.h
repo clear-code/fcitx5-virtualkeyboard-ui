@@ -323,6 +323,8 @@ public:
     }
     const char* label(VirtualKeyboard *keyboard) const override;
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+private:
+    bool pressed_ = false;
 };
 
 } // namespace classicui

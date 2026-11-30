@@ -2,7 +2,8 @@
 # the key classes, so no window, theme or addon factory is linked here.
 set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardlayout
-    testkeyboardmetadata)
+    testkeyboardmetadata
+    testkeyboardclick)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.

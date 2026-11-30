@@ -116,7 +116,7 @@ void VirtualKeyboard::setI18nKeyboard(I18nKeyboard *i18nKeyboard) {
 void VirtualKeyboard::switchLanguage() {
     if (instance_->inputMethodManager().groupCount() < 2) return;
 
-    pushingKey_ = nullptr;
+    pushingKey_.unwatch();
     isShiftOn_ = false;
 
     const auto maxTryCount = 10;
@@ -212,7 +212,7 @@ void VirtualKeyboard::paint(cairo_t *cr, unsigned int offsetX, unsigned int offs
     for (const auto &key : keys())
     {
         if (key->visible()) {
-            auto highlight = (pushingKey_ == key.get());
+            auto highlight = (pushingKey() == key.get());
             key->paintBackground(cr, highlight);
             key->paintLabel(this, cr, pangoLayout_.get());
             key->setRegion(curX, curY);
@@ -264,34 +264,42 @@ std::pair<unsigned int, unsigned int> VirtualKeyboard::size() {
 }
 
 bool VirtualKeyboard::click(InputContext *inputContext, int x, int y, bool isRelease) {
-    // Need to pay attention to the possibility of invalid pointer of `pushingKey_`,
-    // caused by changing the key-layout.
+    // A release callback may rebuild the layout, including deleting itself.
+    // Clear the pressed state before calling it and never reuse an earlier hit.
+    const auto releasePushingKey = [this, inputContext]() {
+        auto *key = pushingKey();
+        pushingKey_.unwatch();
+        if (key) {
+            key->click(this, inputContext, true);
+        }
+    };
 
     auto [clickedKey, hasFound] = findClickedKey(x, y);
     if (!hasFound) {
-        if (pushingKey_) {
-            // Make sure to send key release.
-            pushingKey_->click(this, inputContext, true);
-        }
-        pushingKey_ = nullptr;
+        releasePushingKey();
         return false;
     }
 
     if (isRelease) {
-        if (pushingKey_) {
-            // Make sure to send key release.
-            pushingKey_->click(this, inputContext, true);
+        if (pushingKey()) {
+            releasePushingKey();
         } else {
+            pushingKey_.unwatch();
             clickedKey->click(this, inputContext, true);
         }
-        pushingKey_ = nullptr;
     } else {
-        if (pushingKey_ && pushingKey_ != clickedKey) {
-            // Make sure to send key release.
-            pushingKey_->click(this, inputContext, true);
+        if (pushingKey() && pushingKey() != clickedKey) {
+            releasePushingKey();
+            std::tie(clickedKey, hasFound) = findClickedKey(x, y);
+            if (!hasFound) {
+                return false;
+            }
         }
+        // Weak identity, not an address comparison: even a replacement allocated
+        // at the same address must not become the pressed key of this event.
+        auto pressed = clickedKey->watch();
         clickedKey->click(this, inputContext, false);
-        pushingKey_ = clickedKey;
+        pushingKey_ = pressed;
     }
 
     return true;

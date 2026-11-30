@@ -253,11 +253,15 @@ const char *LanguageSwitchKey::label(VirtualKeyboard *keyboard) const {
 void LanguageSwitchKey::click(VirtualKeyboard *keyboard, InputContext *, bool isRelease) {
     FCITX_KEYBOARD() << "LanguageSwitchKey pushed";
     if (!isRelease) {
+        pressed_ = true;
         return;
     }
 
-    // check this key has been pushed and released in order to prevent miss click this key.
-    if (dynamic_cast<LanguageSwitchKey *>(keyboard->pushingKey())) {
+    // The dispatcher clears pushingKey before release. Keep the press/release
+    // guard here, and clear it before switchLanguage may delete this key.
+    const bool wasPressed = pressed_;
+    pressed_ = false;
+    if (wasPressed) {
         keyboard->switchLanguage();
     }
 

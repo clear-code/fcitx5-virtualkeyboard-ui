@@ -19,13 +19,14 @@
 #include "fcitx/action.h"
 #include "fcitx/inputpanel.h"
 #include <fcitx-utils/event.h>
+#include <fcitx-utils/trackableobject.h>
 #include "fcitx-utils/log.h"
 
 namespace fcitx {
 namespace classicui {
 
 class VirtualKeyboard;
-class VirtualKey {
+class VirtualKey : public TrackableObject<VirtualKey> {
 public:
     using PangoAttrListUniquePtr = UniqueCPtr<PangoAttrList, pango_attr_list_unref>;
     static constexpr double DefaultFontSize = 22;
@@ -148,7 +149,7 @@ public:
     std::pair<unsigned int, unsigned int> size();
     unsigned int marginX() { return 15; }
     unsigned int marginY() { return 6; }
-    VirtualKey *pushingKey() { return pushingKey_; }
+    VirtualKey *pushingKey() { return pushingKey_.get(); }
     bool isShiftOn() { return isShiftOn_; }
     void toggleShift() { isShiftOn_ = !isShiftOn_; }
 
@@ -174,7 +175,7 @@ private:
     void paintBackground(cairo_t *cr);
     void setI18nKeyboard(I18nKeyboard *i18nKeyboard);
 
-    VirtualKey *pushingKey_ = nullptr;
+    TrackableObjectReference<VirtualKey> pushingKey_;
     bool isShiftOn_ = false;
     std::unique_ptr<I18nKeyboard> i18nKeyboard_;
     I18nKeyboardSelector i18nKeyboardSelector_;
