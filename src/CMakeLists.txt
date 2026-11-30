@@ -41,6 +41,14 @@ target_link_libraries(virtualkeyboardui
     ${CAIRO_EGL_LIBRARY}
     ${VIRTUALKEYBOARDUI_WAYLAND_LIBS}
     ${FMT_TARGET})
+if (ENABLE_X11)
+    # In Fcitx 5.1.24 the public xcb_public.h includes xcb/xcb_ewmh.h and
+    # declares the XCBModule "ewmh" addon function, which the XCB sources of
+    # this module call, only when FCITX_XCB_EWMH is defined. Define it for
+    # this target, same as the classicui bundled in Fcitx5 does. Fcitx 5.1.6
+    # includes the header unconditionally and ignores this definition.
+    target_compile_definitions(virtualkeyboardui PRIVATE FCITX_XCB_EWMH)
+endif()
 install(TARGETS virtualkeyboardui DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 configure_file(virtualkeyboardui.conf.in.in virtualkeyboardui.conf.in @ONLY)
 fcitx5_translate_desktop_file(${CMAKE_CURRENT_BINARY_DIR}/virtualkeyboardui.conf.in virtualkeyboardui.conf)
