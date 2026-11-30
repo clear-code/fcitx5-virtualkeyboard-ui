@@ -192,7 +192,7 @@ public:
 
 class UpKey : public NormalKey {
 public:
-    UpKey() : NormalKey(u8"\u2191", 111, "", "Up", "") {
+    UpKey() : NormalKey("\u2191", 111, "", "Up", "") {
         setCustomBackgroundColor({0.3, 0.3, 0.3});
         setFontColor({1.0, 1.0, 1.0});
     };
@@ -200,7 +200,7 @@ public:
 
 class LeftKey : public NormalKey {
 public:
-    LeftKey() : NormalKey(u8"\u2190", 113, "", "Left", "") {
+    LeftKey() : NormalKey("\u2190", 113, "", "Left", "") {
         setCustomBackgroundColor({0.3, 0.3, 0.3});
         setFontColor({1.0, 1.0, 1.0});
     };
@@ -208,7 +208,7 @@ public:
 
 class DownKey : public NormalKey {
 public:
-    DownKey() : NormalKey(u8"\u2193", 116, "", "Down", "") {
+    DownKey() : NormalKey("\u2193", 116, "", "Down", "") {
         setCustomBackgroundColor({0.3, 0.3, 0.3});
         setFontColor({1.0, 1.0, 1.0});
     };
@@ -216,7 +216,7 @@ public:
 
 class RightKey : public NormalKey {
 public:
-    RightKey() : NormalKey(u8"\u2192", 114, "", "Right", "") {
+    RightKey() : NormalKey("\u2192", 114, "", "Right", "") {
         setCustomBackgroundColor({0.3, 0.3, 0.3});
         setFontColor({1.0, 1.0, 1.0});
     };
@@ -243,7 +243,7 @@ protected:
 class ShiftToggleKey : public ToggleKey {
 public:
     ShiftToggleKey() {}
-    const char* label(VirtualKeyboard *) const override { return u8"\u21E7"; }
+    const char* label(VirtualKeyboard *) const override { return "\u21E7"; }
 
 protected:
     void toggle(VirtualKeyboard *keyboard, InputContext *inputContext) override;

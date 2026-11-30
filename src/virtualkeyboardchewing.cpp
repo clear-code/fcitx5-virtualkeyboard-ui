@@ -285,7 +285,7 @@ void ChewingKeyboard::setAdditionalMarkKeys() {
     keys_.emplace_back(new ChewingMarkToggleKey());
     keys_.emplace_back(new MarkKey("\""));
     keys_.emplace_back(new MarkKey("\'"));
-    keys_.emplace_back(new MarkKey(u8"\u00A5"));
+    keys_.emplace_back(new MarkKey("\u00A5"));
     keys_.emplace_back(new MarkKey("!"));
     keys_.emplace_back(new MarkKey("?"));
     keys_.emplace_back(new MarkKey("<"));
