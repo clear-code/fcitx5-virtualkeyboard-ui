@@ -17,16 +17,15 @@ namespace classicui {
 
 class KeyboardLayout {
 public:
-    KeyboardLayout(const char *jsonPath) {
+    KeyboardLayout(const char *jsonPath) : jsonPath_(jsonPath ? jsonPath : "") {
         FCITX_KEYBOARD() << "path of keyboard layout file: " << jsonPath;
-        jsonPath_ = jsonPath;
         metadata_ = nullptr;
-        if (!fs::isreg(jsonPath_)) {
+        if (!fs::isreg(jsonPath_.c_str())) {
             FCITX_ERROR() << "Failed to access keyboard layout file (JSON): "
                           << jsonPath_;
             return;
         }
-        json_ = json_object_from_file(jsonPath_);
+        json_ = json_object_from_file(jsonPath_.c_str());
         if (!json_object_is_type(json_, json_type_array)) {
             FCITX_ERROR() << "Failed to load keyboard layout file (JSON): "
                           << jsonPath_;
@@ -61,7 +60,10 @@ public:
     bool loadKeyLayout(size_t offset);
     bool load(size_t offset);
     std::vector<std::unique_ptr<VirtualKey>> &keys() { return keys_; }
-    std::string modeLabel(int mode) { return modeLabels_[mode]; }
+    std::string modeLabel(int mode) {
+        return mode >= 0 && static_cast<size_t>(mode) < modeLabels_.size()
+                   ? modeLabels_[mode] : std::string();
+    }
     std::map<std::string, int> &modeActions() { return modeActions_; }
     std::map<std::string, int> &modeOffsets() { return modeOffsets_; }
     int modeOffsetsFallback(size_t modeIndex,
@@ -129,6 +131,23 @@ protected:
     }
 
 private:
+    friend class CustomKeyboard;
+    // Strict Custom requirements do not change the general loader's tolerant
+    // metadata/key-skipping contract. Only CustomKeyboard uses this entry point.
+    bool validateCustom() const;
+    bool validateCustomLayer(size_t layer) const;
+    bool loadCustomMode(int mode);
+    // A fresh parsing state over the same immutable JSON snapshot. Keys are
+    // never copied; each loader owns one json-c reference to the root.
+    KeyboardLayout(const KeyboardLayout &source)
+        : jsonPath_(source.jsonPath_) {
+        // Copy the potentially allocating string before acquiring a raw JSON
+        // reference, so a failed construction cannot leak the extra reference.
+        json_ = json_object_get(source.json_);
+        metadata_ = source.metadata_;
+    }
+    KeyboardLayout &operator=(const KeyboardLayout &) = delete;
+    bool keyLayoutValid_ = true;
     //
     // [
     //   { /*keyboard metadata; optional*/ },
@@ -139,7 +158,7 @@ private:
     //
     json_object *json_ = nullptr;     // points whole JSON tree
     json_object *metadata_ = nullptr; // points optional metadata
-    const char *jsonPath_;
+    std::string jsonPath_;
     const char *label_ = nullptr;
     const char *languageCode_ = nullptr;
     int numberOfLayers_ = 0;

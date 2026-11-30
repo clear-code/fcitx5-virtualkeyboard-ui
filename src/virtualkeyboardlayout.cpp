@@ -8,14 +8,9 @@
 #include "virtualkeyboardanthy.h"
 #include "virtualkeyboardchewing.h"
 #include "virtualkeyboardpinyin.h"
-// WITH_CUSTOM_KEYBOARD is not defined yet: virtualkeyboardcustom.{h,cpp} and the
-// CustomKeyboard class they provide are integrated in a later step. Until then
-// the CustomModeSwitchKey branch below stays disabled so that the loader can be
-// built and tested on its own. Define WITH_CUSTOM_KEYBOARD=1 together with
-// those sources.
-#if WITH_CUSTOM_KEYBOARD
 #include "virtualkeyboardcustom.h"
-#endif
+#include <cmath>
+#include <set>
 
 namespace fcitx::classicui {
 
@@ -32,7 +27,238 @@ const char *classNameOf(json_object *klass) {
     return json_object_get_string(klass);
 }
 
+bool customString(json_object *value) {
+    return json_object_is_type(value, json_type_string) &&
+           json_object_get_string_len(value) > 0 &&
+           strlen(json_object_get_string(value)) ==
+               static_cast<size_t>(json_object_get_string_len(value));
+}
+
+bool customIndex(json_object *value, uint64_t limit) {
+    return json_object_is_type(value, json_type_int) &&
+           json_object_get_int64(value) >= 0 &&
+           static_cast<uint64_t>(json_object_get_int64(value)) < limit;
+}
+
+bool customPositiveNumber(json_object *value) {
+    return (json_object_is_type(value, json_type_double) ||
+            json_object_is_type(value, json_type_int)) &&
+           std::isfinite(json_object_get_double(value)) &&
+           json_object_get_double(value) > 0;
+}
+
 } // namespace
+
+bool KeyboardLayout::validateCustom() const {
+    if (!json_object_is_type(json_, json_type_array) ||
+        !json_object_is_type(metadata_, json_type_object)) {
+        return false;
+    }
+    auto *keyboard = json_object_object_get(metadata_, "Keyboard");
+    auto *modes = json_object_object_get(metadata_, "ModeSwitchKey");
+    if (!json_object_is_type(keyboard, json_type_object) ||
+        !json_object_is_type(modes, json_type_object) ||
+        !customString(json_object_object_get(keyboard, "label")) ||
+        !customString(json_object_object_get(keyboard, "languageCode"))) {
+        return false;
+    }
+    auto *offsets = json_object_object_get(keyboard, "layerOffset");
+    auto *count = json_object_object_get(keyboard, "numberOfLayers");
+    if (!json_object_is_type(offsets, json_type_array) ||
+        !json_object_is_type(count, json_type_int) ||
+        json_object_get_int64(count) <= 0 ||
+        json_object_get_int64(count) > std::numeric_limits<int>::max() ||
+        static_cast<uint64_t>(json_object_get_int64(count)) !=
+            json_object_array_length(offsets)) {
+        return false;
+    }
+    const size_t layers = json_object_array_length(offsets);
+    size_t previous = 0;
+    for (size_t i = 0; i < layers; ++i) {
+        auto *offset = json_object_array_get_idx(offsets, i);
+        if (!customIndex(offset, json_object_array_length(json_)) ||
+            static_cast<size_t>(json_object_get_int64(offset)) <= previous) {
+            return false;
+        }
+        previous = json_object_get_int64(offset);
+    }
+    auto *states = json_object_object_get(modes, "numberOfStates");
+    auto *labels = json_object_object_get(modes, "stateLabel");
+    auto *actions = json_object_object_get(modes, "mode");
+    if (!json_object_is_type(states, json_type_int) ||
+        json_object_get_int64(states) <= 0 ||
+        json_object_get_int64(states) > std::numeric_limits<int>::max() ||
+        !json_object_is_type(labels, json_type_array) ||
+        !json_object_is_type(actions, json_type_array) ||
+        static_cast<uint64_t>(json_object_get_int64(states)) !=
+            json_object_array_length(labels) ||
+        json_object_array_length(labels) != json_object_array_length(actions)) {
+        return false;
+    }
+    json_object *update = nullptr;
+    if (json_object_object_get_ex(modes, "updateInputPanel", &update) &&
+        !json_object_is_type(update, json_type_boolean)) {
+        return false;
+    }
+    std::set<std::string> names;
+    for (size_t i = 0; i < json_object_array_length(actions); ++i) {
+        auto *action = json_object_array_get_idx(actions, i);
+        if (!json_object_is_type(action, json_type_object) ||
+            !customString(json_object_array_get_idx(labels, i))) {
+            return false;
+        }
+        auto *label = json_object_object_get(action, "label");
+        auto *next = json_object_object_get(action, "next");
+        if (!customString(label) || !customString(next) ||
+            !names.insert(json_object_get_string(label)).second ||
+            !customIndex(json_object_object_get(action, "layer"), layers)) {
+            return false;
+        }
+        json_object *group = nullptr;
+        if (json_object_object_get_ex(action, "group", &group) &&
+            (!json_object_is_type(group, json_type_int) ||
+             json_object_get_int64(group) < 0 ||
+             json_object_get_int64(group) > std::numeric_limits<int>::max())) {
+            return false;
+        }
+        json_object *conditions = nullptr;
+        if (json_object_object_get_ex(action, "conditions", &conditions)) {
+            if (!json_object_is_type(conditions, json_type_object)) {
+                return false;
+            }
+            json_object_object_foreach(conditions, key, value) {
+                (void)key;
+                if (!json_object_is_type(value, json_type_int) ||
+                    json_object_get_int64(value) < std::numeric_limits<int>::min() ||
+                    json_object_get_int64(value) > std::numeric_limits<int>::max()) {
+                    return false;
+                }
+            }
+        }
+    }
+    for (size_t i = 0; i < json_object_array_length(actions); ++i) {
+        auto *action = json_object_array_get_idx(actions, i);
+        if (!names.count(json_object_get_string(json_object_object_get(action, "next")))) {
+            return false;
+        }
+    }
+    for (const auto *name : {"NormalKey", "MarkKey"}) {
+        json_object *defaults = nullptr;
+        if (!json_object_object_get_ex(metadata_, name, &defaults)) {
+            continue;
+        }
+        if (!json_object_is_type(defaults, json_type_object)) {
+            return false;
+        }
+        json_object *width = nullptr;
+        if (json_object_object_get_ex(defaults, "width", &width) &&
+            !customPositiveNumber(width)) {
+            return false;
+        }
+        json_object *useLabel = nullptr;
+        if (!strcmp(name, "NormalKey") &&
+            json_object_object_get_ex(defaults, "useLabelAsKeyName", &useLabel) &&
+            !json_object_is_type(useLabel, json_type_boolean)) {
+            return false;
+        }
+    }
+    return true;
+}
+
+bool KeyboardLayout::validateCustomLayer(size_t layer) const {
+    auto *keyboard = json_object_object_get(metadata_, "Keyboard");
+    auto *offsets = json_object_object_get(keyboard, "layerOffset");
+    if (layer >= json_object_array_length(offsets)) {
+        return false;
+    }
+    const size_t start = json_object_get_int64(json_object_array_get_idx(offsets, layer));
+    const size_t end = layer + 1 < json_object_array_length(offsets)
+        ? json_object_get_int64(json_object_array_get_idx(offsets, layer + 1))
+        : json_object_array_length(json_);
+    // Language-specific keys and the built-in ModeSwitchKey require a different
+    // I18nKeyboard subtype. Custom accepts only general keys and its own switch.
+    static const std::set<std::string> classes = {
+        "NormalKey", "DummyKey", "EmptyKey", "ShiftToggleKey", "LanguageSwitchKey",
+        "NumberKey", "BackSpaceKey", "SpaceKey", "EnterKey", "MarkKey",
+        "UpKey", "DownKey", "LeftKey", "RightKey", "CustomModeSwitchKey"};
+    for (size_t i = start; i < end; ++i) {
+        auto *row = json_object_array_get_idx(json_, i);
+        if (!json_object_is_type(row, json_type_array)) {
+            return false;
+        }
+        bool hasClass = false;
+        for (size_t j = 0; j < json_object_array_length(row); ++j) {
+            auto *item = json_object_array_get_idx(row, j);
+            if (json_object_is_type(item, json_type_string)) {
+                if (!hasClass) {
+                    return false;
+                }
+            } else if (json_object_is_type(item, json_type_object)) {
+                auto *klass = json_object_object_get(item, "class");
+                if (!customString(klass) || !classes.count(json_object_get_string(klass))) {
+                    return false;
+                }
+                hasClass = true;
+                for (const auto *name : {"upperLabel", "keyName", "upperName"}) {
+                    json_object *value = nullptr;
+                    if (json_object_object_get_ex(item, name, &value) &&
+                        !json_object_is_type(value, json_type_string)) {
+                        return false;
+                    }
+                }
+                for (const auto *name : {"withShift", "useLabelAsKeyName"}) {
+                    json_object *value = nullptr;
+                    if (json_object_object_get_ex(item, name, &value) &&
+                        !json_object_is_type(value, json_type_boolean)) {
+                        return false;
+                    }
+                }
+                json_object *code = nullptr;
+                if (json_object_object_get_ex(item, "code", &code) &&
+                    !customIndex(code, uint64_t{1} << 32)) {
+                    return false;
+                }
+                // MarkKey's code/withShift constructors also require a name.
+                if (!strcmp(json_object_get_string(klass), "MarkKey") &&
+                    (code || json_object_object_get(item, "withShift")) &&
+                    !customString(json_object_object_get(item, "keyName"))) {
+                    return false;
+                }
+                for (const auto *name : {"width", "scale"}) {
+                    json_object *value = nullptr;
+                    if (json_object_object_get_ex(item, name, &value) &&
+                        !customPositiveNumber(value)) {
+                        return false;
+                    }
+                }
+            } else {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool KeyboardLayout::loadCustomMode(int mode) {
+    if (!validateCustom() || !loadMetadata(0) || modeLabel(mode).empty()) {
+        FCITX_ERROR() << "Invalid Custom keyboard metadata: " << jsonPath_;
+        return false;
+    }
+    const int layer = modeOffsetsFallback(mode, {});
+    if (layer < 0 || !validateCustomLayer(layer) ||
+        !parseKeyboard(json_object_object_get(metadata_, "Keyboard"), layer) ||
+        !loadKeyLayout(layer) ||
+        !keyLayoutValid_ || keys_.empty()) {
+        FCITX_ERROR() << "Invalid Custom keyboard layout or layer: " << jsonPath_;
+        return false;
+    }
+    for (const auto &key : keys_) {
+        if (!std::isfinite(key->width()) || key->width() <= 0) {
+            return false;
+        }
+    }
+    return true;
+}
 
 #if DEBUG
 void KeyboardLayout::printJsonObjectType(const char *label, json_object *obj) {
@@ -194,7 +420,9 @@ bool KeyboardLayout::parseModeSwitchKey(json_object *modeSwitchKey) {
             } else {
                 json_object_object_foreach(element, key, val) {
                     if (!strcmp(key, "label")) {
-                        modeLabels_.push_back(json_object_get_string(val));
+                        if (json_object_is_type(val, json_type_string)) {
+                            modeLabels_.push_back(json_object_get_string(val));
+                        }
                     }
                 }
             }
@@ -212,6 +440,9 @@ bool KeyboardLayout::parseModeSwitchKey(json_object *modeSwitchKey) {
                     if (!strcmp(key, "label")) {
                         label = json_object_get_string(val);
                     } else if (!strcmp(key, "next")) {
+                        if (!json_object_is_type(val, json_type_string)) {
+                            continue;
+                        }
                         std::string target =
                             std::string(json_object_get_string(val));
                         for (size_t j = 0; j < modeLabels_.size(); j++) {
@@ -855,10 +1086,8 @@ std::vector<std::string> reservedKeyNames = {"ModeSwitchKey",
                                              "AnthyKanaKey",
                                              "AnthyKanaNumPadKey",
                                              "AnthyMarkKey"
-#if WITH_CUSTOM_KEYBOARD
                                              ,
                                              "CustomModeSwitchKey"
-#endif
                                              };
 
 void KeyboardLayout::pushKey(const char *klassName, json_object *label,
@@ -953,14 +1182,12 @@ void KeyboardLayout::pushKey(const char *klassName, json_object *label,
                                 << " zenkakuMark: " << zenkakuMarkValue;
         keys_.emplace_back(
             new AnthyMarkKey(keyNameValue, labelValue, zenkakuMarkValue));
-#if WITH_CUSTOM_KEYBOARD
     } else if (!strcmp(klassName, "CustomModeSwitchKey")) {
         FCITX_KEYBOARD_LAYOUT() << "numberOfStates: " << numberOfStates_;
         if (stateLabels_.size() > 0) {
             keys_.emplace_back(new CustomModeSwitchKey(
                 label_, numberOfStates_, stateLabels_, updateInputPanel_));
         }
-#endif
     } else {
         bool isTypoFound = false;
         for (size_t i = 0; i < reservedKeyNames.size(); i++) {
@@ -1017,6 +1244,7 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
     FCITX_KEYBOARD_LAYOUT()
         << "KeyboardLayout::load(offset = " << offset << ")";
     keys_.clear();
+    keyLayoutValid_ = true;
 
     FCITX_KEYBOARD_LAYOUT()
         << "keyboard layout raw data range: " << startRow_ << "-" << endRow_;
@@ -1033,10 +1261,12 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
         if (json_object_is_type(elements, json_type_null)) {
             FCITX_ERROR() << "Failed to layout offset: " << offset << " row["
                           << i << "] key data";
+            keyLayoutValid_ = false;
             continue;
         } else if (!json_object_is_type(elements, json_type_array)) {
             FCITX_ERROR() << "Keyboard layout offset: " << offset << " row["
                           << i << "] key data must be array";
+            keyLayoutValid_ = false;
             continue;
         } else {
             for (size_t j = 0; j < json_object_array_length(elements); j++) {
@@ -1064,6 +1294,7 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
                         // The keys of this row must not keep using the class
                         // of an earlier properties object.
                         klass = nullptr;
+                        keyLayoutValid_ = false;
                         continue;
                     }
                     bool newLine = false;
@@ -1089,6 +1320,7 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
                             << "Keyboard layout offset: " << offset << " row["
                             << i << "][" << j
                             << "] key data has no valid class";
+                        keyLayoutValid_ = false;
                         continue;
                     }
                     const size_t keysBefore = keys_.size();
@@ -1114,6 +1346,7 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
                     if (keys_.size() > keysBefore) {
                         keys_.back()->setCustomLayout(scaleValue, newLine);
                     } else {
+                        keyLayoutValid_ = false;
                         FCITX_ERROR() << "Keyboard layout offset: " << offset
                                       << " row[" << i << "][" << j
                                       << "] failed to apply custom layout";
@@ -1123,6 +1356,7 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
                     FCITX_ERROR()
                         << "Keyboard layout offset: " << offset << " row[" << i
                         << "][" << j << "] key data must be object or string";
+                    keyLayoutValid_ = false;
                 }
             }
         }

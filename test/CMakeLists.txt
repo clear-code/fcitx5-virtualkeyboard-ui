@@ -3,7 +3,8 @@
 set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardlayout
     testkeyboardmetadata
-    testkeyboardclick)
+    testkeyboardclick
+    testkeyboardcustom)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.

@@ -21,15 +21,11 @@ if (ENABLE_X11)
         XCB::AUX XCB::ICCCM XCB::XINERAMA XCB::RANDR XCB::EWMH)
 endif()
 
-# The JSON keyboard layout loader is built as its own static library while the
-# custom layout support is still not used by the virtual keyboard addon: no
-# language keyboard nor CustomKeyboard creates a KeyboardLayout yet. Building it
-# here keeps the loader compiled in every ENABLE_CUSTOM_LAYOUT configuration,
-# including the ones with BUILD_TESTING=OFF, and gives the tests a single place
-# to link it from. Link it into virtualkeyboardui once the keyboards start
-# loading their layout files.
+# Custom support is compiled even without tests, but is not selected by the
+# addon yet. The static library depends only on public libraries, never MODULE.
 if (ENABLE_CUSTOM_LAYOUT)
-    add_library(virtualkeyboardlayout STATIC virtualkeyboardlayout.cpp)
+    add_library(virtualkeyboardlayout STATIC virtualkeyboardlayout.cpp virtualkeyboardcustom.cpp)
+    set_target_properties(virtualkeyboardlayout PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_include_directories(virtualkeyboardlayout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(virtualkeyboardlayout PUBLIC USE_CUSTOM_LAYOUT=1)
     target_link_libraries(virtualkeyboardlayout
@@ -68,10 +64,9 @@ if (ENABLE_X11)
     target_compile_definitions(virtualkeyboardui PRIVATE FCITX_XCB_EWMH)
 endif()
 if (ENABLE_CUSTOM_LAYOUT)
-    # Same definition as the loader library and the tests use, so that the
-    # USE_CUSTOM_LAYOUT guarded parts of the headers describe the same classes
-    # everywhere. Nothing in the addon refers to them yet.
-    target_compile_definitions(virtualkeyboardui PRIVATE USE_CUSTOM_LAYOUT=1)
+    # PUBLIC USE_CUSTOM_LAYOUT and json-c usage requirements propagate from the
+    # static library, consistently with the test executables.
+    target_link_libraries(virtualkeyboardui virtualkeyboardlayout)
 endif()
 install(TARGETS virtualkeyboardui DESTINATION "${FCITX_INSTALL_ADDONDIR}")
 configure_file(virtualkeyboardui.conf.in.in virtualkeyboardui.conf.in @ONLY)

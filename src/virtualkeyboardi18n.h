@@ -28,6 +28,9 @@ enum class KeyboardType {
     Russian,
     Hangul,
     Chewing,
+#if USE_CUSTOM_LAYOUT
+    Custom,
+#endif
 };
 
 static std::map<KeyboardType, std::string> imeNames = {

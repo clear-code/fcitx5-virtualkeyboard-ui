@@ -1,0 +1,23 @@
+[
+  {
+    "Keyboard": {
+      "label": "Fixture", "languageCode": "test", "numberOfLayers": 2,
+      "layerOffset": [1, 2]
+    },
+    "ModeSwitchKey": {
+      "numberOfStates": 2, "stateLabel": ["A", "#"],
+      "mode": [
+        {"label": "text", "next": "mark", "layer": 0},
+        {"label": "mark", "next": "text", "layer": 1}
+      ]
+    }
+  },
+  [
+    {"class": "NormalKey", "code": 38, "upperLabel": "A", "useLabelAsKeyName": true}, "a",
+    {"class": "CustomModeSwitchKey"}, "MODE"
+  ],
+  [
+    {"class": "NormalKey", "code": 11, "upperLabel": "@", "useLabelAsKeyName": true}, "2",
+    {"class": "CustomModeSwitchKey"}, "MODE"
+  ]
+]
