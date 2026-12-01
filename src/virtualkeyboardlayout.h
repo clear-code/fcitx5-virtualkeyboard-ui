@@ -138,6 +138,30 @@ protected:
         }
     }
 
+protected:
+    // Fetches one of the bundled standard language layout JSON files from
+    // the PkgData search directories and returns a layout owning the parsed
+    // document, or null on any failure. relativePath is PkgData-relative
+    // (e.g. "virtualkeyboardui/virtualkeyboardui-us.json") and must be
+    // non-empty, not absolute, free of embedded NUL bytes and free of ".."
+    // as a whole path element ("a..b" is a normal name): the standard data
+    // is never fetched through an upward traversal, so the entry stays
+    // under a scanned PkgData directory even after fs::cleanPath(). This
+    // contract belongs to this internal factory only; the layouts.conf and
+    // Custom selection helpers keep their own path policy.
+    //
+    // The first existing entry in StandardPath priority order is pinned
+    // with an lstat() check (a broken symlink, a directory or an entry that
+    // cannot be proven missing stays pinned and is never bypassed in favour
+    // of a lower-priority file with the same name), then opened once with
+    // O_NONBLOCK/O_CLOEXEC, proven to be a regular file with fstat() on
+    // that same fd, and read from it with a size cap. Only a completed
+    // json-c parse followed by nothing but JSON whitespace is adopted, and
+    // only when its root is a JSON array. Complete filesystem race
+    // protection is not claimed.
+    static std::unique_ptr<KeyboardLayout>
+    fetchLanguageLayout(const std::string &relativePath);
+
 private:
     friend class CustomKeyboard;
     friend class UsKeyboard;
@@ -176,7 +200,8 @@ private:
         metadata_ = source.metadata_;
     }
     // Takes ownership of a root that was already parsed from bytes the caller
-    // read itself, so no path is opened a second time (see UsKeyboard).
+    // read itself, so no path is opened a second time (see
+    // fetchLanguageLayout()).
     KeyboardLayout(json_object *parsedRoot, std::string path);
     KeyboardLayout &operator=(const KeyboardLayout &) = delete;
     bool keyLayoutValid_ = true;

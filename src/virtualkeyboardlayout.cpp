@@ -9,9 +9,18 @@
 #include "virtualkeyboardchewing.h"
 #include "virtualkeyboardpinyin.h"
 #include "virtualkeyboardcustom.h"
+#include <cerrno>
 #include <cmath>
+#include <fcntl.h>
 #include <limits>
+#include <optional>
 #include <set>
+#include <sys/stat.h>
+#include <unistd.h>
+#include <vector>
+#include <fcitx-utils/fs.h>
+#include <fcitx-utils/standardpath.h>
+#include <fcitx-utils/stringutils.h>
 
 namespace fcitx::classicui {
 
@@ -133,6 +142,149 @@ bool languageKeyMembers(json_object *item, const char *klassName) {
     return true;
 }
 
+/// Path contract of fetchLanguageLayout(), checked once per call. A path
+/// with an embedded NUL would be silently truncated by the C string APIs
+/// below, and a ".." element could pull the candidate out of the scanned
+/// PkgData directory, so both are rejected. ".." is compared as a whole
+/// path element, not as a substring, so ordinary names like "a..b" stay
+/// usable. With no ".." element left, fs::cleanPath() cannot move the
+/// candidate above the scanned directory, so no post-normalisation check
+/// is needed.
+bool validLanguageDataPath(const std::string &path) {
+    if (path.empty() || path[0] == '/') {
+        return false;
+    }
+    if (path.find('\0') != std::string::npos) {
+        return false;
+    }
+    for (const auto &element :
+         stringutils::split(path, "/", stringutils::SplitBehavior::SkipEmpty)) {
+        if (element == "..") {
+            return false;
+        }
+    }
+    return true;
+}
+
+/// Pins the first existing entry in StandardPath's priority order, mirroring
+/// resolveLayout() in virtualkeyboardselection.cpp: every candidate is
+/// inspected with lstat(), so a broken symlink or a directory counts as an
+/// existing entry and shadows lower-priority files with the same name. A
+/// check failure that cannot prove the entry missing (anything other than
+/// ENOENT/ENOTDIR, e.g. EACCES) also pins the candidate rather than moving
+/// on, so an unreadable top entry is never bypassed in favour of a lower
+/// file. Only a genuinely missing entry (ENOENT/ENOTDIR) continues the scan.
+std::optional<std::string> pinLanguageEntry(const std::string &relativePath) {
+    std::optional<std::string> pinned;
+    StandardPath::global().scanDirectories(
+        StandardPath::Type::PkgData,
+        [&](const std::string &directory, bool) {
+            const std::string candidate = fs::cleanPath(stringutils::joinPath(
+                directory, relativePath));
+            struct stat info {};
+            if (::lstat(candidate.c_str(), &info) == 0) {
+                pinned = candidate;
+                return false;
+            }
+            if (errno != ENOENT && errno != ENOTDIR) {
+                pinned = candidate;
+                return false;
+            }
+            return true;
+        });
+    return pinned;
+}
+
+/// Owns the descriptor we opened ourselves. The fd is the object that is
+/// fstat()-ed and read below, so the path is never opened a second time.
+struct ScopedFd {
+    explicit ScopedFd(int fd) : fd_(fd) {}
+    ~ScopedFd() {
+        if (fd_ >= 0) {
+            ::close(fd_);
+        }
+    }
+    int fd() const { return fd_; }
+    explicit operator bool() const { return fd_ >= 0; }
+
+private:
+    int fd_ = -1;
+};
+
+/// Reads the pinned fd, never the path again: O_NONBLOCK makes a FIFO return
+/// instead of blocking, and S_ISREG rejects directories and other non-regular
+/// entries before any read. The bytes are parsed from memory, so the fd
+/// checked here is the object actually parsed.
+bool readLayoutBytes(int fd, std::vector<char> &bytes) {
+    struct stat st {};
+    if (fstat(fd, &st) != 0 || !S_ISREG(st.st_mode)) {
+        return false;
+    }
+    constexpr size_t maxBytes = 4 * 1024 * 1024;
+    bytes.clear();
+    char buffer[4096];
+    while (true) {
+        const ssize_t n = read(fd, buffer, sizeof(buffer));
+        if (n == 0) {
+            return true; // EOF of a regular file
+        }
+        if (n < 0) {
+            if (errno == EINTR) {
+                continue;
+            }
+            return false;
+        }
+        bytes.insert(bytes.end(), buffer, buffer + n);
+        if (bytes.size() > maxBytes) {
+            return false;
+        }
+    }
+}
+
+/// Parses the fetched bytes and adopts only a completed parse whose root is
+/// a JSON array. json_tokener_parse_ex() can hand back a root even when the
+/// parse stopped early, so the tokener's own error state is checked, and the
+/// parse must end before the buffer: whatever follows the root must be only
+/// JSON whitespace (space, tab, CR, LF). Trailing garbage, a second JSON
+/// document, an embedded NUL after the root or a truncated input are all
+/// rejected. Root and tokener are released on every failure path.
+json_object *parseLayoutBytes(const std::vector<char> &bytes) {
+    // readLayoutBytes caps the input far below INT_MAX; guard the int length
+    // conversion explicitly anyway.
+    if (bytes.empty() ||
+        bytes.size() > static_cast<size_t>(std::numeric_limits<int>::max())) {
+        return nullptr;
+    }
+    json_tokener *tokener = json_tokener_new();
+    if (!tokener) {
+        return nullptr;
+    }
+    json_object *root = json_tokener_parse_ex(
+        tokener, bytes.data(), static_cast<int>(bytes.size()));
+    const bool complete =
+        json_tokener_get_error(tokener) == json_tokener_success;
+    const size_t parseEnd = json_tokener_get_parse_end(tokener);
+    json_tokener_free(tokener);
+    // A root obtained without a completed parse is never adopted, even if
+    // json-c produced one.
+    if (!root || !complete || parseEnd > bytes.size()) {
+        json_object_put(root);
+        return nullptr;
+    }
+    for (size_t i = parseEnd; i < bytes.size(); ++i) {
+        const char c = bytes[i];
+        if (c != ' ' && c != '\t' && c != '\r' && c != '\n') {
+            json_object_put(root);
+            return nullptr;
+        }
+    }
+    if (!json_object_is_type(root, json_type_array)) {
+        json_object_put(root);
+        return nullptr;
+    }
+    return root;
+}
+
 } // namespace
 
 KeyboardLayout::KeyboardLayout(json_object *parsedRoot, std::string path)
@@ -147,6 +299,62 @@ KeyboardLayout::KeyboardLayout(json_object *parsedRoot, std::string path)
     } else {
         metadata_ = json_object_array_get_idx(json_, 0);
     }
+}
+
+std::unique_ptr<KeyboardLayout>
+KeyboardLayout::fetchLanguageLayout(const std::string &relativePath) {
+    if (!validLanguageDataPath(relativePath)) {
+        FCITX_ERROR() << "Rejected standard language layout path: "
+                      << relativePath;
+        return nullptr;
+    }
+    // StandardPath::open() skips a candidate whose ::open() fails, so a
+    // broken symlink at the top would fall through to a lower-priority
+    // file with the same name. The language layout spec instead pins the
+    // first existing entry (see pinLanguageEntry()): if that entry cannot
+    // be opened or is not a regular file, the caller falls back to its
+    // built-in arrays and the lower-priority search is never resumed. If
+    // the entry disappears or changes after pinning, open()/fstat() fail
+    // the same way; complete filesystem race protection is not claimed.
+    const auto entry = pinLanguageEntry(relativePath);
+    if (!entry) {
+        FCITX_KEYBOARD() << "No standard language layout file was found: "
+                         << relativePath;
+        return nullptr;
+    }
+    ScopedFd fd(::open(entry->c_str(), O_RDONLY | O_NONBLOCK | O_CLOEXEC));
+    if (!fd) {
+        FCITX_KEYBOARD() << "Unusable standard language layout entry: "
+                         << *entry;
+        return nullptr;
+    }
+    std::vector<char> bytes;
+    if (!readLayoutBytes(fd.fd(), bytes)) {
+        FCITX_KEYBOARD() << "Unusable standard language layout entry: "
+                         << *entry;
+        return nullptr;
+    }
+    json_object *root = parseLayoutBytes(bytes);
+    if (!root) {
+        FCITX_KEYBOARD() << "Unusable standard language layout data: "
+                         << *entry;
+        return nullptr;
+    }
+    // Own the parsed root until the layout object takes it over, so a
+    // failed allocation cannot leak it.
+    std::unique_ptr<json_object, decltype(&json_object_put)> owner(root,
+                                                                   &json_object_put);
+    // new, not make_unique: the constructor is private and friend access
+    // does not propagate into std::make_unique's instantiation.
+    auto candidate = std::unique_ptr<KeyboardLayout>(
+        new KeyboardLayout(owner.get(), *entry));
+    owner.release();
+    if (!candidate->hasRoot()) {
+        FCITX_KEYBOARD() << "Unusable standard language layout file: "
+                         << *entry;
+        return nullptr;
+    }
+    return candidate;
 }
 
 bool KeyboardLayout::validateLanguageMetadata(size_t layer,

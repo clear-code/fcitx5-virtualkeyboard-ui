@@ -9,7 +9,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardselectionevaluation
     testkeyboardconnection
     testkeyboarddata
-    testkeyboardus)
+    testkeyboardus
+    testkeyboardfetch)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
