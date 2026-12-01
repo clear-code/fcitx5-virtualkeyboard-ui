@@ -10,9 +10,16 @@
 #include "virtualkeyboard.h"
 #include "virtualkeyboardi18n.h"
 #include "virtualkeygeneral.h"
+#if USE_CUSTOM_LAYOUT
+#include <memory>
+#endif
 
 namespace fcitx {
 namespace classicui {
+
+#if USE_CUSTOM_LAYOUT
+class KeyboardLayout;
+#endif
 
 enum class ChewingKeyboardMode {
     Text,
@@ -29,11 +36,29 @@ public:
     ChewingKeyboardMode mode() const { return mode_; }
     bool isAdditionalMarkOn() const { return isAdditionalMarkOn_; }
     void toggleMark();
+#if USE_CUSTOM_LAYOUT
+    // Defined in the .cpp: with loader_ only forward declared, the implicit
+    // special members cannot be generated in other translation units.
+    ChewingKeyboard();
+    ~ChewingKeyboard() override;
+#endif
 
 private:
     void setTextKeys();
     void setMarkKeys();
     void setAdditionalMarkKeys();
+#if USE_CUSTOM_LAYOUT
+    // The standard zh_TW layout JSON is resolved and parsed once per keyboard
+    // object, on the first updateKeys(). Mode and toggle switches reuse that
+    // in-memory snapshot; a failed lookup or layer is never retried, and every
+    // failure keeps the built-in arrays below. The JSON has three layers:
+    // Text, Mark and additional Mark, while the keyboard only displays two
+    // modes plus the toggle flag.
+    bool ensureLayoutSnapshot();
+    bool loadLayerKeys(size_t layer);
+    std::unique_ptr<KeyboardLayout> loader_;
+    bool layoutAttempted_ = false;
+#endif
     ChewingKeyboardMode mode_ = ChewingKeyboardMode::Text;
     bool isAdditionalMarkOn_ = false;
 };

@@ -5,10 +5,66 @@
  *
  */
 #include "virtualkeyboardchewing.h"
+#if USE_CUSTOM_LAYOUT
+#include <set>
+#include "virtualkeyboardlayout.h"
+#endif
 
 namespace fcitx::classicui {
 
+#if USE_CUSTOM_LAYOUT
+namespace {
+
+/// The classes the standard Chewing keyboard can wire: the general keys used
+/// by the bundled zh_TW.json and the built-in Text/Mark/AdditionalMark
+/// arrays, plus the six Chewing-specific keys. The general ModeSwitchKey is
+/// not adopted: its switchState() and currentIndex() only wire the ru, us
+/// and ko keyboards, so a zh_TW layer carrying it would switch nothing. The
+/// general SpaceKey, EnterKey and NumberKey are not adopted either: every
+/// Chewing row wires the Chewing* forms, whose labels and candidate-mode
+/// behaviour this keyboard depends on, and the bundled data and the built-in
+/// arrays never use the plain forms. Language-specific classes of other
+/// keyboards (Pinyin*, Anthy*, ZenkakuHankakuKey) require a different
+/// I18nKeyboard subtype, and CustomModeSwitchKey requires CustomKeyboard's
+/// own state. Case variants and unknown classes are rejected too, and the
+/// layer falls back to the built-in array.
+const std::set<std::string> chewingAllowedKeyClasses = {
+    "NormalKey",    "DummyKey",           "LanguageSwitchKey",
+    "BackSpaceKey", "MarkKey",            "UpKey",
+    "DownKey",      "LeftKey",            "RightKey",
+    "ChewingNumberKey",  "ChewingNumPadKey",
+    "ChewingEnterKey",   "ChewingSpaceKey",
+    "ChewingModeSwitchKey", "ChewingMarkToggleKey",
+};
+
+/// Chewing displays two modes (Text and Mark); the additional-mark page is
+/// the same Mark mode with the toggle flag on. The bundled zh_TW.json
+/// declares the same two states on its ModeSwitchKey metadata.
+constexpr int chewingNumberOfStates = 2;
+
+/// The bundled standard zh_TW layout file, relative to a PkgData directory.
+/// Fetching, parsing and validation are shared with the other standard
+/// language layouts (see KeyboardLayout::fetchLanguageLayout()).
+constexpr const char *chewingStandardLayoutPath =
+    "virtualkeyboardui/virtualkeyboardui-zh_TW.json";
+
+} // namespace
+#endif
+
 void ChewingKeyboard::updateKeys() {
+#if USE_CUSTOM_LAYOUT
+    // The three JSON layers are the Text, Mark and additional-Mark pages
+    // of this keyboard's own state, so no mode array is required. Any
+    // failure falls through to the built-in arrays while mode_ and
+    // isAdditionalMarkOn_ stay as requested, keeping state and keys
+    // consistent.
+    const size_t layer = mode_ == ChewingKeyboardMode::Text
+        ? 0
+        : (isAdditionalMarkOn_ ? 2 : 1);
+    if (ensureLayoutSnapshot() && loadLayerKeys(layer)) {
+        return;
+    }
+#endif
     if (mode_ == ChewingKeyboardMode::Text) {
         setTextKeys();
         return;
@@ -34,6 +90,65 @@ void ChewingKeyboard::toggleMark() {
     isAdditionalMarkOn_ = !isAdditionalMarkOn_;
     updateKeys();
 }
+
+#if USE_CUSTOM_LAYOUT
+ChewingKeyboard::ChewingKeyboard() = default;
+
+ChewingKeyboard::~ChewingKeyboard() {
+    // I18nKeyboard::keys_ would otherwise outlive loader_ and its JSON tree.
+    // Destroy borrowed-label keys first.
+    keys_.clear();
+}
+
+bool ChewingKeyboard::ensureLayoutSnapshot() {
+    if (loader_) {
+        return true;
+    }
+    if (layoutAttempted_) {
+        return false; // One lookup per keyboard object: no per-keystroke retry.
+    }
+    layoutAttempted_ = true;
+    try {
+        // The shared fetch pins the first existing entry, reads it once and
+        // adopts only a completed array-root parse; every failure is
+        // diagnosed there and returns null. On null or an exception the
+        // built-in arrays are used, exactly as before.
+        loader_ =
+            KeyboardLayout::fetchLanguageLayout(chewingStandardLayoutPath);
+        return loader_ != nullptr;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to fetch standard Chewing keyboard layout: "
+                      << error.what();
+        return false;
+    }
+}
+
+bool ChewingKeyboard::loadLayerKeys(size_t layer) {
+    try {
+        // Parse a candidate over the in-memory JSON snapshot, not the
+        // filesystem. A failed layer keeps the current keys and loader.
+        auto candidate =
+            std::unique_ptr<KeyboardLayout>(new KeyboardLayout(*loader_));
+        if (!candidate->loadLayerStrict(layer, chewingAllowedKeyClasses,
+                                        chewingNumberOfStates)) {
+            return false;
+        }
+        auto nextKeys = std::move(candidate->keys());
+        candidate->keys().clear();
+        // All potentially failing work is done. Destroy old keys before the
+        // JSON they may borrow strings from, then transfer the entire vector
+        // (no null remnants).
+        keys_.clear();
+        loader_ = std::move(candidate);
+        keys_ = std::move(nextKeys);
+        return true;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to load Chewing keyboard layer: "
+                      << error.what();
+        return false;
+    }
+}
+#endif
 
 const char* ChewingNumberKey::label(VirtualKeyboard *keyboard) const {
     // `ㄅ` is NumberKey of `1`, and `1` is used for selecting a candidate while selecting candidates.
