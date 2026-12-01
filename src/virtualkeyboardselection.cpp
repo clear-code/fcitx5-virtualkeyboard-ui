@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 #include "virtualkeyboardselection.h"
+#include "virtualkeyboardcustom.h"
 #include <fcitx-config/iniparser.h>
 #include <fcitx-utils/fs.h>
 #include <fcitx-utils/stringutils.h>
@@ -236,6 +237,192 @@ LayoutCandidates collectLayoutCandidates(
         if (path) appendCandidate(result.explicitLayouts, groupName, item->name(), std::move(*path));
     }
     return result;
+}
+
+bool operator==(const LayoutCandidate &left, const LayoutCandidate &right) {
+    return left.groupName == right.groupName &&
+           left.inputMethodName == right.inputMethodName &&
+           left.canonicalPath == right.canonicalPath;
+}
+
+// Keep owning destructors out-of-line so the identity/result header does not
+// depend on VirtualKeyboard or its key definitions (including future adopters).
+SelectionReplace::SelectionReplace(
+    KeyboardSelectionIdentity identity, std::unique_ptr<I18nKeyboard> keyboard)
+    : identity(std::move(identity)), keyboard(std::move(keyboard)) {}
+SelectionReplace::~SelectionReplace() = default;
+SelectionReplace::SelectionReplace(SelectionReplace &&) noexcept = default;
+SelectionReplace &SelectionReplace::operator=(SelectionReplace &&) noexcept = default;
+
+BuiltinKeyboardCandidate::BuiltinKeyboardCandidate(std::unique_ptr<I18nKeyboard> keyboard, bool hasFound)
+    : keyboard(std::move(keyboard)), hasFound(hasFound) {}
+BuiltinKeyboardCandidate::~BuiltinKeyboardCandidate() = default;
+BuiltinKeyboardCandidate::BuiltinKeyboardCandidate(BuiltinKeyboardCandidate &&) noexcept = default;
+BuiltinKeyboardCandidate &BuiltinKeyboardCandidate::operator=(BuiltinKeyboardCandidate &&) noexcept = default;
+
+KeyboardSelectionResult::KeyboardSelectionResult() = default;
+KeyboardSelectionResult::~KeyboardSelectionResult() = default;
+
+KeyboardSelectionResult::KeyboardSelectionResult(SelectionReuse reuse)
+    : value_(std::move(reuse)) {}
+
+KeyboardSelectionResult::KeyboardSelectionResult(SelectionReplace replace)
+    : value_(std::move(replace)) {}
+
+KeyboardSelectionResult::KeyboardSelectionResult(KeyboardSelectionResult &&other) noexcept
+    : value_(std::move(other.value_)) {
+    other.value_.emplace<SelectionUnavailable>();
+}
+
+KeyboardSelectionResult &KeyboardSelectionResult::operator=(KeyboardSelectionResult &&other) noexcept {
+    if (this != &other) {
+        value_ = std::move(other.value_);
+        other.value_.emplace<SelectionUnavailable>();
+    }
+    return *this;
+}
+
+KeyboardSelectionFactories::KeyboardSelectionFactories()
+    : custom([](const std::string &path) -> std::unique_ptr<I18nKeyboard> {
+          return CustomKeyboard::create(path);
+      }),
+      builtin([](std::vector<InputMethodGroupItem> &items) {
+          I18nKeyboardSelector selector;
+          auto [keyboard, found] = selector.select(items);
+          return BuiltinKeyboardCandidate{std::unique_ptr<I18nKeyboard>(keyboard), found};
+      }) {}
+
+class KeyboardCandidateEvaluator {
+public:
+    static KeyboardSelectionEvaluation evaluate(
+        const LayoutCandidates &candidates, const std::string &groupName,
+        const std::vector<InputMethodGroupItem> &items,
+        const std::optional<KeyboardSelectionIdentity> &current,
+        const KeyboardSelectionFactories &factories) {
+        KeyboardSelectionEvaluation evaluation;
+        evaluation.diagnostics = candidates.diagnostics;
+        if (blank(groupName) || hasNul(groupName)) {
+            evaluation.diagnostics.push_back({LayoutIssue::InvalidGroupName, "group"});
+            return evaluation;
+        }
+        std::vector<InputMethodGroupItem> validItems;
+        for (const auto &item : items) {
+            if (!blank(item.name()) && !hasNul(item.name())) {
+                validItems.push_back(item);
+            }
+        }
+        // Factory input is only the canonical path (no IM binding yet). Avoid
+        // repeating failed parses even if multiple IMs/tiers refer to that path.
+        // This cache lasts only for THIS evaluation; no content tracking.
+        std::vector<std::string> attempted;
+        const auto evaluateCustom = [&](const std::vector<LayoutCandidate> &list) {
+            for (const auto &candidate : list) {
+                if (candidate.groupName != groupName) {
+                    evaluation.diagnostics.push_back({LayoutIssue::CandidateGroupMismatch, "group"});
+                    continue;
+                }
+                if (blank(candidate.inputMethodName) || hasNul(candidate.inputMethodName)) {
+                    evaluation.diagnostics.push_back({LayoutIssue::InvalidImeName, "candidate IM"});
+                    continue;
+                }
+                const bool belongs = std::any_of(validItems.begin(), validItems.end(),
+                    [&](const InputMethodGroupItem &item) {
+                        return item.name() == candidate.inputMethodName;
+                    });
+                if (!belongs) {
+                    evaluation.diagnostics.push_back({LayoutIssue::CandidateImeMissing, candidate.inputMethodName});
+                    continue;
+                }
+                const auto &path = candidate.canonicalPath;
+                if (path.empty() || hasNul(path) || path.front() != '/') {
+                    evaluation.diagnostics.push_back({LayoutIssue::InvalidString, "candidate path"});
+                    continue;
+                }
+                // Recheck even a pre-collected candidate before Reuse. The
+                // canonical target need not end in .json (it may be a symlink
+                // target of an originally .json-named layout).
+                std::unique_ptr<char, decltype(&std::free)> canonical(
+                    ::realpath(path.c_str(), nullptr), &std::free);
+                if (!canonical) {
+                    const int error = errno;
+                    evaluation.diagnostics.push_back({error == ENOENT || error == ENOTDIR
+                        ? LayoutIssue::PathMissing : LayoutIssue::PathResolveError, path, error});
+                    continue;
+                }
+                struct stat info;
+                if (::stat(canonical.get(), &info) < 0) {
+                    const int error = errno;
+                    evaluation.diagnostics.push_back({LayoutIssue::PathResolveError, path, error});
+                    continue;
+                }
+                if (!S_ISREG(info.st_mode)) {
+                    evaluation.diagnostics.push_back({LayoutIssue::PathNotRegular, path});
+                    continue;
+                }
+                KeyboardSelectionIdentity identity = LayoutCandidate{
+                    groupName, candidate.inputMethodName, canonical.get()};
+                if (current && *current == identity) {
+                    evaluation.result = KeyboardSelectionResult(SelectionReuse{std::move(identity)});
+                    return true;
+                }
+                const auto &factoryPath = std::get<LayoutCandidate>(identity).canonicalPath;
+                if (std::find(attempted.begin(), attempted.end(), factoryPath) != attempted.end()) continue;
+                attempted.push_back(factoryPath);
+                auto keyboard = factories.custom(factoryPath);
+                if (!keyboard || keyboard->type() != KeyboardType::Custom || keyboard->keys().empty()) {
+                    evaluation.diagnostics.push_back({LayoutIssue::FactoryRejected, path});
+                    continue;
+                }
+                // Custom factory already prepared its initial keys. Do not
+                // updateKeys again or bind/synchronize an IM here.
+                evaluation.result = KeyboardSelectionResult(
+                    SelectionReplace{std::move(identity), std::move(keyboard)});
+                return true;
+            }
+            return false;
+        };
+        if (evaluateCustom(candidates.groupSettings)) return evaluation;
+        {
+            auto builtin = factories.builtin(validItems);
+            if (builtin.hasFound && builtin.keyboard &&
+                builtin.keyboard->type() != KeyboardType::Unknown &&
+                builtin.keyboard->type() != KeyboardType::Custom) {
+                KeyboardSelectionIdentity identity = BuiltinKeyboardIdentity{builtin.keyboard->type()};
+                if (current && *current == identity) {
+                    evaluation.result = KeyboardSelectionResult(SelectionReuse{std::move(identity)});
+                    return evaluation; // The newly selected, unused object dies here.
+                }
+                builtin.keyboard->updateKeys();
+                if (!builtin.keyboard->keys().empty()) {
+                    evaluation.result = KeyboardSelectionResult(
+                        SelectionReplace{std::move(identity), std::move(builtin.keyboard)});
+                    return evaluation;
+                }
+                evaluation.diagnostics.push_back({LayoutIssue::FactoryRejected, "built-in"});
+            }
+            // Including hasFound=false's NullI18nKeyboard, all unused objects
+            // are destroyed before trying the explicit-Layout tier.
+        }
+        evaluateCustom(candidates.explicitLayouts);
+        return evaluation;
+    }
+};
+
+KeyboardSelectionEvaluation evaluateLayoutCandidates(
+    const LayoutCandidates &candidates, const std::string &groupName,
+    const std::vector<InputMethodGroupItem> &items,
+    const std::optional<KeyboardSelectionIdentity> &current,
+    const KeyboardSelectionFactories &factories) {
+    return KeyboardCandidateEvaluator::evaluate(candidates, groupName, items, current, factories);
+}
+
+KeyboardSelectionEvaluation evaluateKeyboardSelection(
+    const RawConfig &config, const StandardPath &paths, const std::string &groupName,
+    const std::vector<InputMethodGroupItem> &items,
+    const std::optional<KeyboardSelectionIdentity> &current,
+    const KeyboardSelectionFactories &factories) {
+    auto candidates = collectLayoutCandidates(config, paths, groupName, items);
+    return evaluateLayoutCandidates(candidates, groupName, items, current, factories);
 }
 
 } // namespace fcitx::classicui

@@ -1,10 +1,12 @@
-# Tests for the JSON keyboard layout loader. They only use KeyboardLayout and
-# the key classes, so no window, theme or addon factory is linked here.
+# Headless loader, Custom, click and selection tests. No window, theme or UI
+# addon factory is linked here.
 set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardlayout
     testkeyboardmetadata
     testkeyboardclick
-    testkeyboardcustom)
+    testkeyboardcustom
+    testkeyboardselection
+    testkeyboardselectionevaluation)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -36,8 +38,3 @@ foreach(TESTCASE ${VIRTUALKEYBOARD_LAYOUT_TEST})
         VIRTUALKEYBOARDUI_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/")
     add_test(NAME ${TESTCASE} COMMAND ${TESTCASE})
 endforeach()
-
-# This helper test needs no key classes, window, addon factory or JSON parser.
-add_executable(testkeyboardselection testkeyboardselection.cpp)
-target_link_libraries(testkeyboardselection PRIVATE virtualkeyboardlayout)
-add_test(NAME testkeyboardselection COMMAND testkeyboardselection)

@@ -7,12 +7,19 @@
 #include <fcitx-config/rawconfig.h>
 #include <fcitx-utils/standardpath.h>
 #include <fcitx/inputmethodgroup.h>
+#include <functional>
+#include <memory>
+#include <optional>
 #include <string>
+#include <variant>
 #include <vector>
 
 namespace fcitx::classicui {
 
-// Internal preparation only: no factory, IM registration lookup or UI mutation.
+class I18nKeyboard;
+enum class KeyboardType;
+
+// Internal configuration/candidate diagnostics. No IM registration lookup or UI mutation.
 enum class LayoutIssue {
     ConfigMissing,
     ConfigReadError,
@@ -31,6 +38,9 @@ enum class LayoutIssue {
     PathMissing,
     PathResolveError,
     PathNotRegular,
+    CandidateGroupMismatch,
+    CandidateImeMissing,
+    FactoryRejected,
 };
 
 struct LayoutDiagnostic {
@@ -52,7 +62,7 @@ struct LayoutCandidate {
 };
 
 struct LayoutCandidates {
-    // The built-in selector belongs BETWEEN these lists, in a later stage.
+    // Evaluation inserts the built-in selector BETWEEN these lists.
     std::vector<LayoutCandidate> groupSettings;
     std::vector<LayoutCandidate> explicitLayouts;
     std::vector<LayoutDiagnostic> diagnostics;
@@ -70,6 +80,91 @@ LayoutCandidates collectLayoutCandidates(
     const RawConfig &config, const StandardPath &paths,
     const std::string &groupName,
     const std::vector<InputMethodGroupItem> &items);
+
+struct BuiltinKeyboardIdentity {
+    KeyboardType type;
+    bool operator==(const BuiltinKeyboardIdentity &other) const {
+        return type == other.type;
+    }
+};
+
+bool operator==(const LayoutCandidate &left, const LayoutCandidate &right);
+
+// Distinct variant alternatives prevent an empty Custom string from accidentally
+// equating to a built-in identity. nullopt represents no current selection.
+using KeyboardSelectionIdentity = std::variant<BuiltinKeyboardIdentity, LayoutCandidate>;
+
+struct SelectionUnavailable {};
+struct SelectionReuse { KeyboardSelectionIdentity identity; };
+struct SelectionReplace {
+    SelectionReplace(KeyboardSelectionIdentity identity, std::unique_ptr<I18nKeyboard> keyboard);
+    ~SelectionReplace();
+    SelectionReplace(SelectionReplace &&) noexcept;
+    SelectionReplace &operator=(SelectionReplace &&) noexcept;
+    KeyboardSelectionIdentity identity;
+    std::unique_ptr<I18nKeyboard> keyboard;
+};
+
+class KeyboardSelectionResult {
+public:
+    using Value = std::variant<SelectionUnavailable, SelectionReuse, SelectionReplace>;
+    KeyboardSelectionResult();
+    ~KeyboardSelectionResult();
+    KeyboardSelectionResult(KeyboardSelectionResult &&other) noexcept;
+    KeyboardSelectionResult &operator=(KeyboardSelectionResult &&other) noexcept;
+    KeyboardSelectionResult(const KeyboardSelectionResult &) = delete;
+    KeyboardSelectionResult &operator=(const KeyboardSelectionResult &) = delete;
+    const Value &value() const { return value_; }
+
+private:
+    friend class KeyboardCandidateEvaluator;
+    // Only the evaluator can construct Reuse/Replace. Replace is created only
+    // with a non-null, prepared keyboard. A moved-from result is Unavailable.
+    explicit KeyboardSelectionResult(SelectionReuse reuse);
+    explicit KeyboardSelectionResult(SelectionReplace replace);
+    Value value_;
+};
+
+struct BuiltinKeyboardCandidate {
+    BuiltinKeyboardCandidate(std::unique_ptr<I18nKeyboard> keyboard, bool hasFound);
+    ~BuiltinKeyboardCandidate();
+    BuiltinKeyboardCandidate(BuiltinKeyboardCandidate &&) noexcept;
+    BuiltinKeyboardCandidate &operator=(BuiltinKeyboardCandidate &&) noexcept;
+    std::unique_ptr<I18nKeyboard> keyboard;
+    bool hasFound;
+};
+
+// Small internal allocation boundary. Defaults call the real Custom factory and
+// existing built-in selector; tests may wrap them to count calls/destruction.
+struct KeyboardSelectionFactories {
+    KeyboardSelectionFactories();
+    std::function<std::unique_ptr<I18nKeyboard>(const std::string &)> custom;
+    std::function<BuiltinKeyboardCandidate(std::vector<InputMethodGroupItem> &)> builtin;
+};
+
+struct KeyboardSelectionEvaluation {
+    KeyboardSelectionResult result;
+    std::vector<LayoutDiagnostic> diagnostics;
+};
+
+// Direct-list entry point, also revalidating group membership and absolute
+// candidate paths before Reuse. Registration entries are NOT checked here;
+// adoption must check them against the current InputMethodManager later.
+// current must describe the caller's still-owned, valid active object. Passing
+// only its identity does not transfer or extend that object's lifetime.
+KeyboardSelectionEvaluation evaluateLayoutCandidates(
+    const LayoutCandidates &candidates, const std::string &groupName,
+    const std::vector<InputMethodGroupItem> &items,
+    const std::optional<KeyboardSelectionIdentity> &current = std::nullopt,
+    const KeyboardSelectionFactories &factories = KeyboardSelectionFactories());
+
+// Recollect settings and paths on every call. Does not read layouts.conf itself,
+// mutate current, adopt a keyboard, bind an IM, or call syncState/update UI.
+KeyboardSelectionEvaluation evaluateKeyboardSelection(
+    const RawConfig &config, const StandardPath &paths, const std::string &groupName,
+    const std::vector<InputMethodGroupItem> &items,
+    const std::optional<KeyboardSelectionIdentity> &current = std::nullopt,
+    const KeyboardSelectionFactories &factories = KeyboardSelectionFactories());
 
 } // namespace fcitx::classicui
 #endif
