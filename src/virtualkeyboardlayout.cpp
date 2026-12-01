@@ -10,6 +10,7 @@
 #include "virtualkeyboardpinyin.h"
 #include "virtualkeyboardcustom.h"
 #include <cmath>
+#include <limits>
 #include <set>
 
 namespace fcitx::classicui {
@@ -58,7 +59,256 @@ bool customPositiveNumber(json_object *value) {
            json_object_get_double(value) > 0;
 }
 
+/// json-c reports integers as int64. A value that reaches the loader's int
+/// (or uint32_t) variables must survive that conversion without wrapping.
+bool languageIntInRange(json_object *value) {
+    return json_object_is_type(value, json_type_int) &&
+           json_object_get_int64(value) >= 0 &&
+           json_object_get_int64(value) <= std::numeric_limits<int>::max();
+}
+
+/// The members loadKeyLayout() carries from a properties object to the string
+/// keys that follow it in the same row. Their types must match what the key
+/// constructors receive: a wrong type either skips the key or hands a NULL or
+/// truncated value to a constructor.
+bool languageKeyMembers(json_object *item, const char *klassName) {
+    for (const auto *name : {"upperLabel", "upperName"}) {
+        json_object *value = nullptr;
+        if (json_object_object_get_ex(item, name, &value) &&
+            !json_object_is_type(value, json_type_string)) {
+            return false;
+        }
+    }
+    for (const auto *name : {"withShift", "useLabelAsKeyName"}) {
+        json_object *value = nullptr;
+        if (json_object_object_get_ex(item, name, &value) &&
+            !json_object_is_type(value, json_type_boolean)) {
+            return false;
+        }
+    }
+    // Negative width or scale would produce a non-positive key width.
+    for (const auto *name : {"width", "scale"}) {
+        json_object *value = nullptr;
+        if (json_object_object_get_ex(item, name, &value) &&
+            !customPositiveNumber(value)) {
+            return false;
+        }
+    }
+    if (!strcmp(klassName, "NormalKey")) {
+        // Every NormalKey branch in pushNormalKey() needs label, upperLabel
+        // and code; without them no key is generated at all.
+        if (!json_object_is_type(json_object_object_get(item, "upperLabel"),
+                                 json_type_string)) {
+            return false;
+        }
+        if (!languageIntInRange(json_object_object_get(item, "code"))) {
+            return false;
+        }
+    } else if (!strcmp(klassName, "NumberKey")) {
+        // NumberKey(number, code): code is optional, but must stay in range.
+        json_object *code = nullptr;
+        if (json_object_object_get_ex(item, "code", &code) &&
+            !languageIntInRange(code)) {
+            return false;
+        }
+    } else if (!strcmp(klassName, "MarkKey")) {
+        // pushMarkKey() reads keyName with json_object_get_string(), so the
+        // code and withShift forms require the keyName member itself. An
+        // empty keyName is the keycode-first form and needs a non-zero code.
+        auto *keyName = json_object_object_get(item, "keyName");
+        auto *code = json_object_object_get(item, "code");
+        if (keyName) {
+            if (!customStringAllowEmpty(keyName) ||
+                (json_object_get_string_len(keyName) == 0 &&
+                 (!code || json_object_get_int64(code) == 0))) {
+                return false;
+            }
+        } else if (code || json_object_object_get(item, "withShift")) {
+            return false;
+        }
+        if (code && !languageIntInRange(code)) {
+            return false;
+        }
+    }
+    return true;
+}
+
 } // namespace
+
+KeyboardLayout::KeyboardLayout(json_object *parsedRoot, std::string path)
+    : jsonPath_(std::move(path)) {
+    FCITX_KEYBOARD() << "path of keyboard layout file: " << jsonPath_;
+    // The reference is owned here from now on; the caller released it.
+    json_ = parsedRoot;
+    metadata_ = nullptr;
+    if (!json_object_is_type(json_, json_type_array)) {
+        FCITX_ERROR() << "Failed to load keyboard layout file (JSON): "
+                      << jsonPath_;
+    } else {
+        metadata_ = json_object_array_get_idx(json_, 0);
+    }
+}
+
+bool KeyboardLayout::validateLanguageMetadata(size_t layer,
+                                              int expectedStates) const {
+    if (!json_object_is_type(json_, json_type_array) ||
+        !json_object_is_type(metadata_, json_type_object)) {
+        return false;
+    }
+    auto *keyboard = json_object_object_get(metadata_, "Keyboard");
+    if (!json_object_is_type(keyboard, json_type_object) ||
+        !customString(json_object_object_get(keyboard, "label")) ||
+        !customString(json_object_object_get(keyboard, "languageCode"))) {
+        return false;
+    }
+    auto *offsets = json_object_object_get(keyboard, "layerOffset");
+    auto *count = json_object_object_get(keyboard, "numberOfLayers");
+    if (!json_object_is_type(offsets, json_type_array) ||
+        !languageIntInRange(count) || json_object_get_int64(count) <= 0 ||
+        static_cast<uint64_t>(json_object_get_int64(count)) !=
+            json_object_array_length(offsets)) {
+        return false;
+    }
+    // parseKeyboard() turns these into size_t rows, so every offset must be
+    // an in-range integer below the row count and strictly ascending.
+    const size_t rows = json_object_array_length(json_);
+    size_t previous = 0;
+    for (size_t i = 0; i < json_object_array_length(offsets); ++i) {
+        auto *offset = json_object_array_get_idx(offsets, i);
+        if (!customIndex(offset, rows) ||
+            static_cast<size_t>(json_object_get_int64(offset)) <= previous) {
+            return false;
+        }
+        previous = json_object_get_int64(offset);
+    }
+    if (layer >= json_object_array_length(offsets)) {
+        return false;
+    }
+    // Metadata defaults applied to every key of the layer.
+    for (const auto *name : {"NormalKey", "MarkKey"}) {
+        json_object *defaults = nullptr;
+        if (!json_object_object_get_ex(metadata_, name, &defaults)) {
+            continue;
+        }
+        if (!json_object_is_type(defaults, json_type_object)) {
+            return false;
+        }
+        json_object *width = nullptr;
+        if (json_object_object_get_ex(defaults, "width", &width) &&
+            !customPositiveNumber(width)) {
+            return false;
+        }
+        json_object *useLabel = nullptr;
+        if (!strcmp(name, "NormalKey") &&
+            json_object_object_get_ex(defaults, "useLabelAsKeyName",
+                                      &useLabel) &&
+            !json_object_is_type(useLabel, json_type_boolean)) {
+            return false;
+        }
+    }
+    // ModeSwitchKey: pushKey() builds it from numberOfStates and stateLabels,
+    // and fillLayout() reads stateLabel(currentIndex). A mismatch would be
+    // out-of-bounds at draw time, so the count must match the labels and the
+    // calling language keyboard's modes before adoption.
+    auto *modes = json_object_object_get(metadata_, "ModeSwitchKey");
+    if (!json_object_is_type(modes, json_type_object)) {
+        return false;
+    }
+    auto *states = json_object_object_get(modes, "numberOfStates");
+    auto *labels = json_object_object_get(modes, "stateLabel");
+    if (!languageIntInRange(states) || json_object_get_int64(states) <= 0 ||
+        static_cast<int>(json_object_get_int64(states)) != expectedStates ||
+        !json_object_is_type(labels, json_type_array) ||
+        static_cast<uint64_t>(json_object_get_int64(states)) !=
+            json_object_array_length(labels)) {
+        return false;
+    }
+    for (size_t i = 0; i < json_object_array_length(labels); ++i) {
+        if (!customString(json_object_array_get_idx(labels, i))) {
+            return false;
+        }
+    }
+    json_object *update = nullptr;
+    if (json_object_object_get_ex(modes, "updateInputPanel", &update) &&
+        !json_object_is_type(update, json_type_boolean)) {
+        return false;
+    }
+    // A mode array is not required for a keyboard that picks its own layers,
+    // but a present one must stay well formed and must not disagree with the
+    // number of states.
+    json_object *mode = nullptr;
+    if (json_object_object_get_ex(modes, "mode", &mode)) {
+        if (!json_object_is_type(mode, json_type_array) ||
+            json_object_array_length(mode) !=
+                static_cast<size_t>(json_object_get_int64(states))) {
+            return false;
+        }
+        for (size_t i = 0; i < json_object_array_length(mode); ++i) {
+            auto *element = json_object_array_get_idx(mode, i);
+            if (!json_object_is_type(element, json_type_object) ||
+                !customString(json_object_object_get(element, "label"))) {
+                return false;
+            }
+            json_object *value = nullptr;
+            if (json_object_object_get_ex(element, "layer", &value) &&
+                !customIndex(value, json_object_array_length(offsets))) {
+                return false;
+            }
+            if (json_object_object_get_ex(element, "next", &value) &&
+                !customString(value)) {
+                return false;
+            }
+        }
+    }
+    return true;
+}
+
+bool KeyboardLayout::validateLanguageKeyRows(
+    size_t layer, const std::set<std::string> &allowedClasses) const {
+    auto *keyboard = json_object_object_get(metadata_, "Keyboard");
+    auto *offsets = json_object_object_get(keyboard, "layerOffset");
+    const size_t start =
+        json_object_get_int64(json_object_array_get_idx(offsets, layer));
+    const size_t end = layer + 1 < json_object_array_length(offsets)
+        ? json_object_get_int64(json_object_array_get_idx(offsets, layer + 1))
+        : json_object_array_length(json_);
+    for (size_t row = start; row < end; ++row) {
+        auto *elements = json_object_array_get_idx(json_, row);
+        if (!json_object_is_type(elements, json_type_array)) {
+            return false;
+        }
+        // loadKeyLayout() keeps the class of the last properties object for
+        // the string keys that follow it, and clears it on an invalid class.
+        json_object *klass = nullptr;
+        for (size_t i = 0; i < json_object_array_length(elements); ++i) {
+            auto *item = json_object_array_get_idx(elements, i);
+            if (json_object_is_type(item, json_type_object)) {
+                auto *member = json_object_object_get(item, "class");
+                const char *klassName = classNameOf(member);
+                if (!klassName || !allowedClasses.count(klassName)) {
+                    return false;
+                }
+                klass = member;
+                if (!languageKeyMembers(item, klassName)) {
+                    return false;
+                }
+            } else if (json_object_is_type(item, json_type_string)) {
+                const char *klassName = classNameOf(klass);
+                if (!klassName || !allowedClasses.count(klassName)) {
+                    return false;
+                }
+                // The string is the key's label: NUL-safe, empty allowed for
+                // the label-only forms.
+                if (!customStringAllowEmpty(item)) {
+                    return false;
+                }
+            } else {
+                return false;
+            }
+        }
+    }
+    return true;
+}
 
 bool KeyboardLayout::validateCustom() const {
     if (!json_object_is_type(json_, json_type_array) ||
@@ -282,6 +532,41 @@ bool KeyboardLayout::loadCustomMode(int mode) {
     return true;
 }
 
+bool KeyboardLayout::loadLayerStrict(size_t layer,
+                                     const std::set<std::string> &allowedClasses,
+                                     int expectedStates) {
+    // Nothing is parsed or adopted until the structure, types and ranges are
+    // confirmed, so a state-count mismatch cannot reach fillLayout() as an
+    // out-of-bounds stateLabel() lookup.
+    if (!validateLanguageMetadata(layer, expectedStates) ||
+        !validateLanguageKeyRows(layer, allowedClasses)) {
+        FCITX_KEYBOARD_LAYOUT() << "Rejected before adoption: layer " << layer;
+        return false;
+    }
+    // The tolerant load() ignores loadMetadata()'s result, so this path calls
+    // the two halves itself and requires each of them to succeed.
+    try {
+        stateLabels_.clear();
+        modeLabels_.clear();
+        if (!loadMetadata(layer) || !loadKeyLayout(layer)) {
+            return false;
+        }
+    } catch (...) {
+        FCITX_ERROR() << "Something weird happen in loadLayerStrict("
+                      << layer << ")";
+        return false;
+    }
+    if (!keyLayoutValid_ || keys_.empty()) {
+        return false;
+    }
+    for (const auto &key : keys_) {
+        if (!std::isfinite(key->width()) || key->width() <= 0) {
+            return false;
+        }
+    }
+    return true;
+}
+
 #if DEBUG
 void KeyboardLayout::printJsonObjectType(const char *label, json_object *obj) {
     json_type type = json_object_get_type(obj);
@@ -429,7 +714,11 @@ bool KeyboardLayout::parseModeSwitchKey(json_object *modeSwitchKey) {
 
     json_object *mode = json_object_object_get(modeSwitchKey, "mode");
     if (json_object_is_type(mode, json_type_null)) {
-        FCITX_ERROR() << "ModeSwitchKey.mode must be set";
+        // Language keyboards pick layers themselves, so a missing mode
+        // array is not an error for them. Custom still rejects it:
+        // validateCustom() requires a mode array and loadCustomMode()
+        // fails when modeLabel() is empty.
+        FCITX_KEYBOARD_LAYOUT() << "ModeSwitchKey.mode is not set";
     } else if (!json_object_is_type(mode, json_type_array)) {
         FCITX_ERROR() << "ModeSwitchKey.mode must be array";
     } else {

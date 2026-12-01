@@ -24,6 +24,13 @@ Currently following languages/layouts are supported:
     5.1.6 is the adopted lower bound of this branch; it is not claimed to be the
     absolute minimum version. No patches to Fcitx5 itself are assumed by the
     current implementation.
+  * json-c 0.14 or later is required only when building with
+    `ENABLE_CUSTOM_LAYOUT=ON` (the option is OFF by default; with OFF,
+    json-c is neither searched for nor linked). The bound is based on the
+    public tokener APIs (`json_tokener_get_parse_end()` etc.) that the
+    safe parsing of the standard US layout JSON uses; 0.14 is the adopted
+    requirement of this branch, not a claim about the first release where
+    those APIs appeared.
 * For fcitx5-virtualkeyboard-ui `fcitx-5.0.8` branch:
   * [fcitx5 5.0.8+virtual-keyboard-prerequisites](https://github.com/clear-code/fcitx5/tree/5.0.8%2Bvirtual-keyboard-prerequisites)
 
@@ -60,11 +67,15 @@ Weston test setup, not a product configuration asserted for all environments.
 ## Custom keyboard layouts (status)
 
 `ENABLE_CUSTOM_LAYOUT` (default OFF) builds the JSON layout loader and installs
-the layout data under `<PkgData>/virtualkeyboardui/`. Custom layouts are
-selected explicitly through `layouts.conf`; see `src/keyboards/README.md`
-(`README.ja.md`) for the data list, the example config and the current
-constraints. The language-specific JSON files are not yet connected to the
-language keyboards, and no layout JSON has been runtime-verified.
+the layout data under `<PkgData>/virtualkeyboardui/`. With this option ON, the
+US keyboard automatically uses the installed `virtualkeyboardui-us.json`; when
+that entry is missing or unusable, the built-in US arrays are used instead.
+Custom layouts remain a separate path, selected explicitly through
+`layouts.conf`; see `src/keyboards/README.md` (`README.ja.md`) for the data
+list, the example config and the current constraints. The other
+language-specific JSON files (RU/KO/Pinyin/Chewing/Anthy) are not yet
+connected to the language keyboards, and no layout JSON has been
+runtime-verified.
 
 ## Example Configuration
 

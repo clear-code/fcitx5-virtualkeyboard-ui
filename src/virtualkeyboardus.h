@@ -10,9 +10,16 @@
 #include "virtualkeyboard.h"
 #include "virtualkeyboardi18n.h"
 #include "virtualkeygeneral.h"
+#if USE_CUSTOM_LAYOUT
+#include <memory>
+#endif
 
 namespace fcitx {
 namespace classicui {
+
+#if USE_CUSTOM_LAYOUT
+class KeyboardLayout;
+#endif
 
 enum class UsKeyboardMode {
     Text,
@@ -27,10 +34,26 @@ public:
     void updateKeys() override;
     void switchMode();
     UsKeyboardMode mode() const { return mode_; }
+#if USE_CUSTOM_LAYOUT
+    // Defined in the .cpp: with loader_ only forward declared, the implicit
+    // special members cannot be generated in other translation units.
+    UsKeyboard();
+    ~UsKeyboard() override;
+#endif
 
 private:
     void setTextKeys();
     void setMarkKeys();
+#if USE_CUSTOM_LAYOUT
+    // The standard US layout JSON is resolved and parsed once per keyboard
+    // object, on the first updateKeys(). Mode switches reuse that in-memory
+    // snapshot; a failed lookup or layer is never retried, and every failure
+    // keeps the built-in arrays below.
+    bool ensureLayoutSnapshot();
+    bool loadLayerKeys(size_t layer);
+    std::unique_ptr<KeyboardLayout> loader_;
+    bool layoutAttempted_ = false;
+#endif
     UsKeyboardMode mode_ = UsKeyboardMode::Text;
 };
 

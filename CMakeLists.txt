@@ -37,9 +37,15 @@ option(INSTALL_THEME "Install theme files" Off)
 option(ENABLE_CUSTOM_LAYOUT "Use custom keyboard layout files (JSON)" Off)
 
 # json-c is only needed by the JSON keyboard layout loader, so it is not
-# looked at nor linked when the custom layout support is disabled.
+# looked at nor linked when the custom layout support is disabled. The
+# 0.14 lower bound is the adopted requirement of this branch: the US
+# standard JSON path uses public tokener APIs such as
+# json_tokener_get_parse_end() to check parse completion before adopting
+# a document. 0.14 is not claimed to be the first release where those
+# APIs appeared; no compatibility fallbacks or direct access to internal
+# tokener fields were added for older releases.
 if (ENABLE_CUSTOM_LAYOUT)
-    pkg_check_modules(JsonC REQUIRED IMPORTED_TARGET json-c)
+    pkg_check_modules(JsonC REQUIRED IMPORTED_TARGET "json-c >= 0.14")
 endif()
 
 if (ENABLE_X11)

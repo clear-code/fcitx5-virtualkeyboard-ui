@@ -11,10 +11,13 @@
 - **経路 A — 言語別キーボード。** `virtualkeyboardui-us.json`、
   `-ru.json`、`-ko.json`、`-zh_CN.json`、`-zh_TW.json`、`-ja.json`
   は言語別キーボード（Pinyin・Chewing・Anthy などの言語固有キークラス）
-  を記述する。一般配列ローダで読むことはできるが、現行の本番コードで
-  言語別キーボードは依然 C++ 組み込みであり、**これらの JSON はまだ
-  言語別キーボードへ接続されていない。実動作も未確認**。一般ローダで
-  読めることは、言語別コードで正常に動作することの保証ではない。
+  を記述する。`virtualkeyboardui-us.json` は接続済みで、
+  `ENABLE_CUSTOM_LAYOUT=ON` のとき US キーボードがこれを自動的に
+  探し、項目が存在しない・利用できない場合は組み込み US 配列へ
+  フォールバックする。他の言語別 JSON は未接続で、それらの
+  キーボードは依然 C++ 組み込みである。**US 接続後の実動作は
+  未確認**。一般ローダで読めることは、言語別コードで正常に動作
+  することの保証ではない。
 - **経路 B — カスタムキーボード。** `virtualkeyboardui-us.ext.json`、
   `-ru.ext.json`、`-ko.ext.json` は CustomKeyboard 配列である。
   `layouts.conf`（下記）で明示的に選択され、汎用キークラスと
@@ -197,8 +200,9 @@ mode の要素には `conditions`（名前から整数へのオブジェクト�
 - `ModeSwitchKey.mode` をオプションとしているが、Custom 配列では必須である。
 - 付録はカスタム配列を `virtualkeyboardui.conf` で設定し、`Layout=` が
   ないときのフォールバックとして言語別 JSON を扱う。現行コードは
-  `<PkgData>/virtualkeyboardui/layouts.conf` を読み、言語別 JSON は
-  使わない。
+  `<PkgData>/virtualkeyboardui/layouts.conf` をカスタム配列用に読み、
+  この設定経由で言語別 JSON は使わない。言語別 JSON のうち自動的に
+  使われるのは US 標準 JSON だけで、経路 A の説明を参照。
 
 ## 実装とテスト
 

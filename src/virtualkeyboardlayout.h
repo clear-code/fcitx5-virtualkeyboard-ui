@@ -8,6 +8,8 @@
 #define _FCITX_UI_CLASSIC_VIRTUALKEYBOARDLAYOUT_H_
 
 #include <json-c/json.h>
+#include <set>
+#include <string>
 #include "fcitx-utils/log.h"
 #include "virtualkeyboard.h"
 #include "virtualkeygeneral.h"
@@ -47,6 +49,12 @@ public:
     // Keyboard metadata
     const char *label() { return label_; }
     const char *languageCode() { return languageCode_; }
+    // True only when the parsed root is a JSON array. An object, string,
+    // number or JSON null root is unusable here: index 0 is metadata and the
+    // rest are rows, so a non-array root must not reach load().
+    bool hasRoot() const {
+        return json_object_is_type(json_, json_type_array);
+    }
 
     int numberOfLayers();
     int layerOffset(size_t offset);
@@ -132,11 +140,32 @@ protected:
 
 private:
     friend class CustomKeyboard;
+    friend class UsKeyboard;
     // Strict Custom requirements do not change the general loader's tolerant
     // metadata/key-skipping contract. Only CustomKeyboard uses this entry point.
     bool validateCustom() const;
     bool validateCustomLayer(size_t layer) const;
     bool loadCustomMode(int mode);
+    // Strict layer load for language keyboards that map their own modes to
+    // layer numbers. Unlike the tolerant load(), the structure, types and
+    // ranges below are checked before anything is adopted, and any skipped
+    // key, invalid row or missing layer makes the whole layer fail, so the
+    // caller can fall back to its built-in array. Custom metadata validation
+    // is not applied here; allowedClasses and expectedStates come from the
+    // calling language keyboard.
+    bool loadLayerStrict(size_t layer,
+                         const std::set<std::string> &allowedClasses,
+                         int expectedStates);
+    // Metadata shape required by a language keyboard: array root, Keyboard
+    // object, NUL-safe strings, numberOfLayers/layerOffset consistency, no
+    // overflow in the conversions the loader performs, and a ModeSwitchKey
+    // whose state count matches both its labels and the caller's modes.
+    bool validateLanguageMetadata(size_t layer, int expectedStates) const;
+    // Row shape of one layer, mirroring loadKeyLayout()'s per-row class
+    // carry-over: every generated key must use an allowed class and pass the
+    // constructor preconditions for that class.
+    bool validateLanguageKeyRows(size_t layer,
+                                 const std::set<std::string> &allowedClasses) const;
     // A fresh parsing state over the same immutable JSON snapshot. Keys are
     // never copied; each loader owns one json-c reference to the root.
     KeyboardLayout(const KeyboardLayout &source)
@@ -146,6 +175,9 @@ private:
         json_ = json_object_get(source.json_);
         metadata_ = source.metadata_;
     }
+    // Takes ownership of a root that was already parsed from bytes the caller
+    // read itself, so no path is opened a second time (see UsKeyboard).
+    KeyboardLayout(json_object *parsedRoot, std::string path);
     KeyboardLayout &operator=(const KeyboardLayout &) = delete;
     bool keyLayoutValid_ = true;
     //

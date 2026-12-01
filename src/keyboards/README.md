@@ -12,12 +12,13 @@ specifications.
 - **Path A — language-specific keyboards.** `virtualkeyboardui-us.json`,
   `-ru.json`, `-ko.json`, `-zh_CN.json`, `-zh_TW.json`, `-ja.json`
   describe language keyboards (Pinyin, Chewing, Anthy and other
-  language-specific key classes). They are readable by the general
-  layout loader, but the language keyboards are still built in C++:
-  **these files are not connected to the language keyboards in the
-  current production code, and their runtime behaviour is unverified.**
-  Being loadable by the general loader does not guarantee correct
-  language-specific behaviour.
+  language-specific key classes). `virtualkeyboardui-us.json` is now
+  connected: with `ENABLE_CUSTOM_LAYOUT=ON` the US keyboard looks it up
+  automatically and falls back to the built-in US arrays when that
+  entry is missing or unusable. The other language files are not
+  connected: those keyboards are still built in C++. **The runtime
+  behaviour of the US connection is unverified.** Being loadable by the
+  general loader does not guarantee correct language-specific behaviour.
 - **Path B — custom keyboards.** `virtualkeyboardui-us.ext.json`,
   `-ru.ext.json`, `-ko.ext.json` are CustomKeyboard layouts. They
   are selected explicitly through `layouts.conf` (see below) and use
@@ -215,8 +216,9 @@ this file, this file is current:
 - Its appendices configure custom layouts in `virtualkeyboardui.conf`
   and treat the language JSON files as a fallback when `Layout=` is
   missing. The current code reads
-  `<PkgData>/virtualkeyboardui/layouts.conf` and does not use the
-  language JSON files at all.
+  `<PkgData>/virtualkeyboardui/layouts.conf` for custom layouts and
+  does not use the language JSON files through that config; only the
+  US standard JSON is used automatically, as described under path A.
 
 ## Implementation and tests
 
