@@ -16,6 +16,19 @@ CustomKeyboard::~CustomKeyboard() {
     keys_.clear();
 }
 
+bool CustomKeyboard::bindInputMethod(const std::string &name) {
+    if (name.empty() || name.find('\0') != std::string::npos) return false;
+    if (!selectedInputMethod_.empty()) return selectedInputMethod_ == name;
+    selectedInputMethod_ = name;
+    return true;
+}
+
+void CustomKeyboard::syncState(VirtualKeyboard *keyboard, const std::string &current) {
+    if (!selectedInputMethod_.empty() && selectedInputMethod_ != current) {
+        keyboard->setCurrentInputMethod(selectedInputMethod_);
+    }
+}
+
 std::unique_ptr<CustomKeyboard> CustomKeyboard::create(const std::string &path) {
     if (path.empty() || path.front() != '/' || path.find('\0') != std::string::npos) {
         return nullptr;

@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 #include "virtualkeyboard.h"
+#include "testkeyboardenvironment.h"
 #include "virtualkeygeneral.h"
 #include <functional>
 #include <map>
@@ -144,6 +145,7 @@ void run(Instance &instance, PangoContext *context, Test test) {
 } // namespace
 
 int main() {
+    KeyboardTestEnvironment environment;
     char program[] = "testkeyboardclick";
     char *argv[] = {program, nullptr};
     Instance instance(1, argv); // No initialize(), addons, window or event loop.

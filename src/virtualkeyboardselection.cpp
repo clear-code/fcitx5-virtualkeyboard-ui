@@ -282,6 +282,14 @@ KeyboardSelectionResult &KeyboardSelectionResult::operator=(KeyboardSelectionRes
     return *this;
 }
 
+std::optional<SelectionReplace> KeyboardSelectionResult::takeReplacement() {
+    auto *replace = std::get_if<SelectionReplace>(&value_);
+    if (!replace) return std::nullopt;
+    std::optional<SelectionReplace> result(std::move(*replace));
+    value_.emplace<SelectionUnavailable>();
+    return result;
+}
+
 KeyboardSelectionFactories::KeyboardSelectionFactories()
     : custom([](const std::string &path) -> std::unique_ptr<I18nKeyboard> {
           return CustomKeyboard::create(path);
@@ -298,7 +306,8 @@ public:
         const LayoutCandidates &candidates, const std::string &groupName,
         const std::vector<InputMethodGroupItem> &items,
         const std::optional<KeyboardSelectionIdentity> &current,
-        const KeyboardSelectionFactories &factories) {
+        const KeyboardSelectionFactories &factories,
+        const CustomImeCheck &registeredIme) {
         KeyboardSelectionEvaluation evaluation;
         evaluation.diagnostics = candidates.diagnostics;
         if (blank(groupName) || hasNul(groupName)) {
@@ -331,6 +340,10 @@ public:
                     });
                 if (!belongs) {
                     evaluation.diagnostics.push_back({LayoutIssue::CandidateImeMissing, candidate.inputMethodName});
+                    continue;
+                }
+                if (registeredIme && !registeredIme(candidate)) {
+                    evaluation.diagnostics.push_back({LayoutIssue::CandidateImeUnregistered, candidate.inputMethodName});
                     continue;
                 }
                 const auto &path = candidate.canonicalPath;
@@ -412,17 +425,42 @@ KeyboardSelectionEvaluation evaluateLayoutCandidates(
     const LayoutCandidates &candidates, const std::string &groupName,
     const std::vector<InputMethodGroupItem> &items,
     const std::optional<KeyboardSelectionIdentity> &current,
-    const KeyboardSelectionFactories &factories) {
-    return KeyboardCandidateEvaluator::evaluate(candidates, groupName, items, current, factories);
+    const KeyboardSelectionFactories &factories,
+    const CustomImeCheck &registeredIme) {
+    return KeyboardCandidateEvaluator::evaluate(candidates, groupName, items, current, factories, registeredIme);
 }
 
 KeyboardSelectionEvaluation evaluateKeyboardSelection(
     const RawConfig &config, const StandardPath &paths, const std::string &groupName,
     const std::vector<InputMethodGroupItem> &items,
     const std::optional<KeyboardSelectionIdentity> &current,
-    const KeyboardSelectionFactories &factories) {
+    const KeyboardSelectionFactories &factories,
+    const CustomImeCheck &registeredIme) {
     auto candidates = collectLayoutCandidates(config, paths, groupName, items);
-    return evaluateLayoutCandidates(candidates, groupName, items, current, factories);
+    return evaluateLayoutCandidates(candidates, groupName, items, current, factories, registeredIme);
+}
+
+bool isCurrentCustomInputMethod(const InputMethodManager &manager,
+                                const LayoutCandidate &candidate) {
+    const auto &actual = manager.currentGroup();
+    if (candidate.groupName != actual.name() || blank(candidate.inputMethodName) ||
+        hasNul(candidate.inputMethodName) || !manager.entry(candidate.inputMethodName)) return false;
+    const auto &items = actual.inputMethodList();
+    return std::any_of(items.begin(), items.end(), [&](const InputMethodGroupItem &item) {
+        return item.name() == candidate.inputMethodName;
+    });
+}
+
+KeyboardSelectionEvaluation evaluateCurrentKeyboardSelection(
+    const RawConfig &config, const StandardPath &paths,
+    const InputMethodManager &manager,
+    const std::optional<KeyboardSelectionIdentity> &current) {
+    const auto group = manager.currentGroup();
+    const CustomImeCheck check = [&manager](const LayoutCandidate &candidate) {
+        return isCurrentCustomInputMethod(manager, candidate);
+    };
+    return evaluateKeyboardSelection(config, paths, group.name(), group.inputMethodList(),
+                                     current, KeyboardSelectionFactories(), check);
 }
 
 } // namespace fcitx::classicui

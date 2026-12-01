@@ -9,6 +9,9 @@
 
 #include "common.h"
 #include "virtualkeyboardi18n.h"
+#if USE_CUSTOM_LAYOUT
+#include "virtualkeyboardselection.h"
+#endif
 #include <cairo/cairo.h>
 #include <pango/pango.h>
 #include "fcitx/instance.h"
@@ -107,6 +110,11 @@ protected:
 class VirtualKeyboard {
 public:
     VirtualKeyboard(Instance *instance, PangoContext *pangoContext);
+#if USE_CUSTOM_LAYOUT
+    // The deferred callback observes this object's stable address.
+    VirtualKeyboard(VirtualKeyboard &&) = delete;
+    VirtualKeyboard &operator=(VirtualKeyboard &&) = delete;
+#endif
     void paint(cairo_t *cr, unsigned int offsetX, unsigned int offsetY);
     bool click(InputContext *inputContext, int x, int y, bool isRelease);
     bool syncState();
@@ -173,12 +181,25 @@ private:
 
     std::tuple<VirtualKey *, bool> findClickedKey(int x, int y);
     void paintBackground(cairo_t *cr);
+#if !USE_CUSTOM_LAYOUT
     void setI18nKeyboard(I18nKeyboard *i18nKeyboard);
+#endif
+#if USE_CUSTOM_LAYOUT
+    bool syncCustomSelection();
+    std::optional<KeyboardSelectionIdentity> selectionIdentity_;
+    bool syncingSelection_ = false;
+    bool pendingSelection_ = false;
+    std::string selectionDiagnostics_;
+#endif
 
     TrackableObjectReference<VirtualKey> pushingKey_;
     bool isShiftOn_ = false;
     std::unique_ptr<I18nKeyboard> i18nKeyboard_;
     I18nKeyboardSelector i18nKeyboardSelector_;
+#if USE_CUSTOM_LAYOUT
+    // Destroy/cancel the callback before the fields it observes.
+    std::unique_ptr<EventSource> selectionDefer_;
+#endif
 };
 
 } // namespace classicui

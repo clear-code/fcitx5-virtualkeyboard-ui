@@ -14,6 +14,8 @@
 #include <variant>
 #include <vector>
 
+namespace fcitx { class InputMethodManager; }
+
 namespace fcitx::classicui {
 
 class I18nKeyboard;
@@ -41,6 +43,7 @@ enum class LayoutIssue {
     CandidateGroupMismatch,
     CandidateImeMissing,
     FactoryRejected,
+    CandidateImeUnregistered,
 };
 
 struct LayoutDiagnostic {
@@ -115,6 +118,7 @@ public:
     KeyboardSelectionResult(const KeyboardSelectionResult &) = delete;
     KeyboardSelectionResult &operator=(const KeyboardSelectionResult &) = delete;
     const Value &value() const { return value_; }
+    std::optional<SelectionReplace> takeReplacement();
 
 private:
     friend class KeyboardCandidateEvaluator;
@@ -147,16 +151,19 @@ struct KeyboardSelectionEvaluation {
     std::vector<LayoutDiagnostic> diagnostics;
 };
 
+using CustomImeCheck = std::function<bool(const LayoutCandidate &)>;
+
 // Direct-list entry point, also revalidating group membership and absolute
-// candidate paths before Reuse. Registration entries are NOT checked here;
-// adoption must check them against the current InputMethodManager later.
+// candidate paths before Reuse. Without registeredIme this is an unchecked
+// unit-test API; production must use evaluateCurrentKeyboardSelection below.
 // current must describe the caller's still-owned, valid active object. Passing
 // only its identity does not transfer or extend that object's lifetime.
 KeyboardSelectionEvaluation evaluateLayoutCandidates(
     const LayoutCandidates &candidates, const std::string &groupName,
     const std::vector<InputMethodGroupItem> &items,
     const std::optional<KeyboardSelectionIdentity> &current = std::nullopt,
-    const KeyboardSelectionFactories &factories = KeyboardSelectionFactories());
+    const KeyboardSelectionFactories &factories = KeyboardSelectionFactories(),
+    const CustomImeCheck &registeredIme = {});
 
 // Recollect settings and paths on every call. Does not read layouts.conf itself,
 // mutate current, adopt a keyboard, bind an IM, or call syncState/update UI.
@@ -164,7 +171,17 @@ KeyboardSelectionEvaluation evaluateKeyboardSelection(
     const RawConfig &config, const StandardPath &paths, const std::string &groupName,
     const std::vector<InputMethodGroupItem> &items,
     const std::optional<KeyboardSelectionIdentity> &current = std::nullopt,
-    const KeyboardSelectionFactories &factories = KeyboardSelectionFactories());
+    const KeyboardSelectionFactories &factories = KeyboardSelectionFactories(),
+    const CustomImeCheck &registeredIme = {});
+
+// Production entry point: derives the snapshot from the ACTUAL current group
+// and mandates public registration/membership checks before Custom Reuse/create.
+bool isCurrentCustomInputMethod(const fcitx::InputMethodManager &manager,
+                                const LayoutCandidate &candidate);
+KeyboardSelectionEvaluation evaluateCurrentKeyboardSelection(
+    const RawConfig &config, const StandardPath &paths,
+    const fcitx::InputMethodManager &manager,
+    const std::optional<KeyboardSelectionIdentity> &current = std::nullopt);
 
 } // namespace fcitx::classicui
 #endif

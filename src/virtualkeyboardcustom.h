@@ -23,18 +23,20 @@ public:
     const char *label() const override { return label_.c_str(); }
     const std::string languageCode() const override { return languageCode_; }
     void updateKeys() override;
-    // Not connected to selection yet. Never use imeNames[Custom].
-    void syncState(VirtualKeyboard *, const std::string &) override {}
+    void syncState(VirtualKeyboard *, const std::string &) override;
     int mode() const { return mode_; }
     bool switchMode();
     bool reloadKeys();
 
 private:
+    friend class VirtualKeyboard;
+    bool bindInputMethod(const std::string &name);
     explicit CustomKeyboard(std::unique_ptr<KeyboardLayout> loader);
     bool loadMode(int mode);
     std::unique_ptr<KeyboardLayout> loader_;
     std::string label_;
     std::string languageCode_;
+    std::string selectedInputMethod_;
     int mode_ = 0;
 };
 

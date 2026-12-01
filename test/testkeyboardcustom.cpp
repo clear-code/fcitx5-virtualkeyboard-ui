@@ -2,6 +2,7 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  */
 #include "virtualkeyboardcustom.h"
+#include "testkeyboardenvironment.h"
 #include "virtualkeyboardlayout.h"
 #include <fcitx/inputcontextmanager.h>
 #include <cstdio>
@@ -95,6 +96,7 @@ void checkKeys(CustomKeyboard &keyboard, const char *first) {
 } // namespace
 
 int main() {
+    KeyboardTestEnvironment environment;
     // Normal creation, initial keys, repeated switching and ownership expiry.
     {
         auto custom = CustomKeyboard::create(fixture);

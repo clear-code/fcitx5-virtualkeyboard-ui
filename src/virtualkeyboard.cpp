@@ -6,10 +6,31 @@
  */
 #include "virtualkeyboard.h"
 #include <pango/pangocairo.h>
+#if USE_CUSTOM_LAYOUT
+#include "virtualkeyboardcustom.h"
+#include <sstream>
+#endif
 
 FCITX_DEFINE_LOG_CATEGORY(keyboard, "keyboard")
 
 namespace fcitx::classicui {
+
+#if USE_CUSTOM_LAYOUT
+namespace {
+class UnavailableCustomKeyboard final : public NullI18nKeyboard {
+public:
+    void syncState(VirtualKeyboard *, const std::string &) override {}
+};
+
+class SelectionSyncGuard {
+public:
+    explicit SelectionSyncGuard(bool &busy) : busy_(busy) { busy_ = true; }
+    ~SelectionSyncGuard() { busy_ = false; }
+private:
+    bool &busy_;
+};
+} // namespace
+#endif
 
 void VirtualKey::paintLabel(VirtualKeyboard *keyboard, cairo_t *cr, PangoLayout *layout) {
     cairo_save(cr);
@@ -84,11 +105,34 @@ VirtualKeyboard::VirtualKeyboard(Instance *instance, PangoContext *pangoContext)
     pangoLayout_.reset(pango_layout_new(pangoContext));
     i18nKeyboard_.reset(new NullI18nKeyboard());
 
+#if USE_CUSTOM_LAYOUT
+    // Same existing EventLoop/one-shot mechanism as Core's UI update queue.
+    // Coalesce nested notifications but do not lose their required reevaluation.
+    selectionDefer_ = instance_->eventLoop().addDeferEvent([this](EventSource *) {
+        if (pendingSelection_) {
+            syncState();
+            updateInputPanel();
+        }
+        return true;
+    });
+    selectionDefer_->setEnabled(false);
+#endif
     syncState();
 }
 
 bool VirtualKeyboard::syncState() {
     FCITX_KEYBOARD() << "Try to sync state.";
+#if USE_CUSTOM_LAYOUT
+    if (syncingSelection_) {
+        pendingSelection_ = true;
+        selectionDefer_->setOneShot();
+        return false;
+    }
+    SelectionSyncGuard guard(syncingSelection_);
+    pendingSelection_ = false;
+    selectionDefer_->setEnabled(false);
+    return syncCustomSelection();
+#else
     auto imItems = instance_->inputMethodManager().currentGroup().inputMethodList();
 
     auto [newI18nKeyboard, hasFound] = i18nKeyboardSelector_.select(imItems);
@@ -104,14 +148,100 @@ bool VirtualKeyboard::syncState() {
 
     i18nKeyboard_->syncState(this, curImName);
     return false;
+#endif
 }
 
+#if USE_CUSTOM_LAYOUT
+bool VirtualKeyboard::syncCustomSelection() {
+    std::optional<KeyboardSelectionIdentity> current;
+    if (selectionIdentity_ && !i18nKeyboard_->keys().empty()) {
+        if (const auto *builtin = std::get_if<BuiltinKeyboardIdentity>(&*selectionIdentity_)) {
+            if (builtin->type == i18nKeyboard_->type()) current = selectionIdentity_;
+        } else if (auto *custom = dynamic_cast<CustomKeyboard *>(i18nKeyboard_.get())) {
+            const auto &identity = std::get<LayoutCandidate>(*selectionIdentity_);
+            if (identity.inputMethodName == custom->selectedInputMethod_) current = selectionIdentity_;
+        }
+    }
+    const auto &paths = StandardPath::global();
+    auto config = readLayoutConfiguration(paths);
+    auto evaluation = evaluateCurrentKeyboardSelection(
+        config.config, paths, instance_->inputMethodManager(), current);
+    std::ostringstream diagnostics;
+    const auto append = [&](const std::vector<LayoutDiagnostic> &items) {
+        for (const auto &item : items) {
+            // An absent optional file/group is normal for built-in layouts.
+            if (item.issue == LayoutIssue::ConfigMissing || item.issue == LayoutIssue::GroupMissing) continue;
+            diagnostics << static_cast<int>(item.issue) << ':' << item.subject << ':' << item.systemError << '\n';
+        }
+    };
+    append(config.diagnostics);
+    append(evaluation.diagnostics);
+    const auto message = diagnostics.str();
+    if (message != selectionDiagnostics_) {
+        if (!message.empty()) FCITX_WARN() << "Keyboard selection diagnostics:\n" << message;
+        selectionDiagnostics_ = message;
+    }
+
+    if (auto replacement = evaluation.result.takeReplacement()) {
+        auto *custom = dynamic_cast<CustomKeyboard *>(replacement->keyboard.get());
+        if (const auto *identity = std::get_if<LayoutCandidate>(&replacement->identity)) {
+            if (!custom) {
+                FCITX_ERROR() << "Custom selection has no CustomKeyboard";
+                return false;
+            }
+            if (!isCurrentCustomInputMethod(instance_->inputMethodManager(), *identity)) {
+                pendingSelection_ = true;
+                selectionDefer_->setOneShot();
+                return false;
+            }
+            if (!custom->bindInputMethod(identity->inputMethodName)) {
+                FCITX_ERROR() << "Custom selection cannot bind its input method";
+                return false;
+            }
+        } else if (custom || replacement->keyboard->type() == KeyboardType::Custom) {
+            FCITX_ERROR() << "Built-in selection has a CustomKeyboard";
+            return false;
+        }
+        // Prepare/bind first. Publish BOTH fields before releasing old keys or
+        // invoking IM callbacks. No second updateKeys on prepared candidates.
+        auto old = std::move(i18nKeyboard_);
+        pushingKey_.unwatch();
+        i18nKeyboard_ = std::move(replacement->keyboard);
+        selectionIdentity_ = std::move(replacement->identity);
+        old.reset();
+        if (custom) {
+            custom->syncState(this, instance_->currentInputMethod());
+        } else {
+            // Preserve the initial built-in IM selection, including Anthy.
+            setCurrentInputMethod(imeNames[i18nKeyboard_->type()]);
+        }
+        return true;
+    }
+    if (std::holds_alternative<SelectionUnavailable>(evaluation.result.value()) &&
+        i18nKeyboard_->type() == KeyboardType::Custom) {
+        auto empty = std::make_unique<UnavailableCustomKeyboard>();
+        auto old = std::move(i18nKeyboard_);
+        pushingKey_.unwatch();
+        i18nKeyboard_ = std::move(empty);
+        selectionIdentity_.reset();
+        old.reset();
+        return false; // No valid selection for switchLanguage to stop at.
+    }
+    // Reuse, non-Custom Unavailable, and the Custom-only inactive state.
+    // The existing 0647956 correction and Anthy override remain untouched.
+    i18nKeyboard_->syncState(this, instance_->currentInputMethod());
+    return false;
+}
+#endif
+
+#if !USE_CUSTOM_LAYOUT
 void VirtualKeyboard::setI18nKeyboard(I18nKeyboard *i18nKeyboard) {
     FCITX_KEYBOARD() << "Set I18nKeyboard:" << imeNames[i18nKeyboard->type()];
     setCurrentInputMethod(imeNames[i18nKeyboard->type()]);
     i18nKeyboard_.reset(i18nKeyboard);
     i18nKeyboard_->updateKeys();
 }
+#endif
 
 void VirtualKeyboard::switchLanguage() {
     if (instance_->inputMethodManager().groupCount() < 2) return;
@@ -133,6 +263,11 @@ void VirtualKeyboard::switchLanguage() {
 }
 
 void VirtualKeyboard::setCurrentInputMethod(const std::string &name) {
+#if USE_CUSTOM_LAYOUT
+    // Invalid names cannot be forwarded even from the legacy Unknown/Null
+    // synchronization path. Core would ignore them; keep OFF unchanged.
+    if (name.empty() || name.find('\0') != std::string::npos) return;
+#endif
     instance_->setCurrentInputMethod(name);
 }
 
