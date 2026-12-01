@@ -57,6 +57,15 @@ When running under Weston, launching fcitx5 with
 (the built-in classicui and this module). That is a setting for the current
 Weston test setup, not a product configuration asserted for all environments.
 
+## Custom keyboard layouts (status)
+
+`ENABLE_CUSTOM_LAYOUT` (default OFF) builds the JSON layout loader and installs
+the layout data under `<PkgData>/virtualkeyboardui/`. Custom layouts are
+selected explicitly through `layouts.conf`; see `src/keyboards/README.md`
+(`README.ja.md`) for the data list, the example config and the current
+constraints. The language-specific JSON files are not yet connected to the
+language keyboards, and no layout JSON has been runtime-verified.
+
 ## Example Configuration
 
 `~/.config/fcitx5/profile`

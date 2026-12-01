@@ -1,0 +1,41 @@
+# Example only. This file is never read by the addon.
+#
+# To enable custom layouts, copy this file to
+#   <PkgData>/virtualkeyboardui/layouts.conf
+# (for example /usr/share/fcitx5/virtualkeyboardui/layouts.conf, or the
+# user data directory for a per-user override) and edit the sections below.
+# The addon reads exactly "virtualkeyboardui/layouts.conf"; a file named
+# layouts.conf.example stays inert.
+#
+# Each section name must be the exact input method group name shown by
+# fcitx5 (e.g. "US Keyboard"). Rename the sections to your real groups.
+#
+# Name:  the input method name used inside that group. It must be an IM
+#        registered in the group (e.g. a keyboard-us style IM) with no
+#        layout override of its own.
+# Layout: JSON file name relative to <PkgData>/virtualkeyboardui/, or an
+#         absolute path. Do not embed private prefixes or build paths.
+#         Only the Custom layout JSON files (the *.ext.json files) are
+#         valid here; language-specific JSON files are not Custom layouts.
+#
+# User priority is per file, not per section: a user layouts.conf
+# completely replaces the system one, sections are never merged. If the
+# user file names a JSON that is broken or missing, there is no fallback
+# to a lower-priority system JSON.
+#
+# addon/virtualkeyboardui.conf is the addon definition, not this file.
+# Old product [US]/[RU]/[KR] sections are not migrated automatically:
+# check the group names, Name and Layout values in the old configuration
+# and move them here by hand.
+
+[US Keyboard]
+Name=keyboard-us
+Layout=virtualkeyboardui-us.ext.json
+
+[Russian]
+Name=keyboard-ru
+Layout=virtualkeyboardui-ru.ext.json
+
+[Korean]
+Name=keyboard-kr
+Layout=virtualkeyboardui-ko.ext.json

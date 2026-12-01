@@ -34,6 +34,9 @@ if (ENABLE_CUSTOM_LAYOUT)
         PkgConfig::Cairo PkgConfig::Pango
         PkgConfig::JsonC
         ${FMT_TARGET})
+    # Layout data, the example config and the notes are installed only
+    # together with the custom layout support.
+    add_subdirectory(keyboards)
 endif()
 
 add_library(virtualkeyboardui MODULE

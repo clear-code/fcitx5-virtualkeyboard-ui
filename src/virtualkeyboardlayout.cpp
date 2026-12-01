@@ -34,6 +34,17 @@ bool customString(json_object *value) {
                static_cast<size_t>(json_object_get_string_len(value));
 }
 
+/// Same string-type and embedded-NUL requirements as customString(), but a
+/// zero-length value is accepted. Only the keycode-first MarkKey form uses
+/// this; every other Custom required string keeps customString().
+bool customStringAllowEmpty(json_object *value) {
+    if (!json_object_is_type(value, json_type_string)) {
+        return false;
+    }
+    return strlen(json_object_get_string(value)) ==
+           static_cast<size_t>(json_object_get_string_len(value));
+}
+
 bool customIndex(json_object *value, uint64_t limit) {
     return json_object_is_type(value, json_type_int) &&
            json_object_get_int64(value) >= 0 &&
@@ -218,11 +229,22 @@ bool KeyboardLayout::validateCustomLayer(size_t layer) const {
                     !customIndex(code, uint64_t{1} << 32)) {
                     return false;
                 }
-                // MarkKey's code/withShift constructors also require a name.
-                if (!strcmp(json_object_get_string(klass), "MarkKey") &&
-                    (code || json_object_object_get(item, "withShift")) &&
-                    !customString(json_object_object_get(item, "keyName"))) {
-                    return false;
+                // MarkKey's keyName, when present, must be NUL-free. An empty
+                // keyName is the keycode-first form: KeyByNameAndCode maps an
+                // empty name to "None" and keeps the XKB keycode, so it is
+                // accepted only with a non-zero code. The code type and the
+                // uint32_t bound are the shared checks applied above. The
+                // code/withShift constructors additionally require the name
+                // member itself; a label-only MarkKey stays keyName-free.
+                if (!strcmp(json_object_get_string(klass), "MarkKey")) {
+                    auto *name = json_object_object_get(item, "keyName");
+                    if ((name && !customStringAllowEmpty(name)) ||
+                        (!name &&
+                         (code || json_object_object_get(item, "withShift"))) ||
+                        (name && json_object_get_string_len(name) == 0 &&
+                         (!code || json_object_get_int64(code) == 0))) {
+                        return false;
+                    }
                 }
                 for (const auto *name : {"width", "scale"}) {
                     json_object *value = nullptr;

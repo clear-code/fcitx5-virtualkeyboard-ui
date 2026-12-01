@@ -7,7 +7,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardcustom
     testkeyboardselection
     testkeyboardselectionevaluation
-    testkeyboardconnection)
+    testkeyboardconnection
+    testkeyboarddata)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -39,3 +40,8 @@ foreach(TESTCASE ${VIRTUALKEYBOARD_LAYOUT_TEST})
         VIRTUALKEYBOARDUI_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/")
     add_test(NAME ${TESTCASE} COMMAND ${TESTCASE})
 endforeach()
+
+# The data test reads the layout JSON and the example config from the
+# source tree, never from an installed prefix.
+target_compile_definitions(testkeyboarddata PRIVATE
+    VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
