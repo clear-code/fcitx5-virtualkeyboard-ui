@@ -13,7 +13,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardfetch
     testkeyboardru
     testkeyboardko
-    testkeyboardlanguagekeys)
+    testkeyboardlanguagekeys
+    testkeyboardpinyin)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -59,6 +60,10 @@ target_compile_definitions(testkeyboardko PRIVATE
 # The language-key test also reads the bundled zh data from the source tree
 # to check it against the strict constructor preconditions.
 target_compile_definitions(testkeyboardlanguagekeys PRIVATE
+    VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
+# The Pinyin connection test reads the bundled zh_CN data from the source
+# tree through the temporary PkgData environment.
+target_compile_definitions(testkeyboardpinyin PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 # The fetch-bound cases fork with alarm(5); ctest must not wait forever if a
 # read ever blocks, so the whole test is bounded here too.

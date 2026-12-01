@@ -5,10 +5,63 @@
  *
  */
 #include "virtualkeyboardpinyin.h"
+#if USE_CUSTOM_LAYOUT
+#include <set>
+#include "virtualkeyboardlayout.h"
+#endif
 
 namespace fcitx::classicui {
 
+#if USE_CUSTOM_LAYOUT
+namespace {
+
+/// The classes the standard Pinyin keyboard can wire: the general keys used
+/// by the bundled zh_CN.json and the built-in Text/Mark/AdditionalMark
+/// arrays, plus the four Pinyin-specific keys. The general ModeSwitchKey is
+/// not adopted: its switchState() and currentIndex() only wire the ru, us
+/// and ko keyboards, so a zh_CN layer carrying it would switch nothing.
+/// Language-specific classes of other keyboards (Chewing*, Anthy*,
+/// ZenkakuHankakuKey) require a different I18nKeyboard subtype, and
+/// CustomModeSwitchKey requires CustomKeyboard's own state. Case variants
+/// and unknown classes are rejected too, and the layer falls back to the
+/// built-in array.
+const std::set<std::string> pinyinAllowedKeyClasses = {
+    "NormalKey",   "DummyKey",          "ShiftToggleKey",
+    "LanguageSwitchKey", "NumberKey",   "BackSpaceKey",
+    "SpaceKey",    "EnterKey",          "MarkKey",
+    "UpKey",       "DownKey",           "LeftKey",
+    "RightKey",    "PinyinModeSwitchKey",
+    "PinyinSpaceKey", "PinyinEnterKey", "PinyinMarkToggleKey",
+};
+
+/// Pinyin displays two modes (Text and Mark); the additional-mark page is
+/// the same Mark mode with the toggle flag on. The bundled zh_CN.json
+/// declares the same two states on its ModeSwitchKey metadata.
+constexpr int pinyinNumberOfStates = 2;
+
+/// The bundled standard zh_CN layout file, relative to a PkgData directory.
+/// Fetching, parsing and validation are shared with the other standard
+/// language layouts (see KeyboardLayout::fetchLanguageLayout()).
+constexpr const char *pinyinStandardLayoutPath =
+    "virtualkeyboardui/virtualkeyboardui-zh_CN.json";
+
+} // namespace
+#endif
+
 void PinyinKeyboard::updateKeys() {
+#if USE_CUSTOM_LAYOUT
+    // The three JSON layers are the Text, Mark and additional-Mark pages
+    // of this keyboard's own state, so no mode array is required. Any
+    // failure falls through to the built-in arrays while mode_ and
+    // isAdditionalMarkOn_ stay as requested, keeping state and keys
+    // consistent.
+    const size_t layer = mode_ == PinyinKeyboardMode::Text
+        ? 0
+        : (isAdditionalMarkOn_ ? 2 : 1);
+    if (ensureLayoutSnapshot() && loadLayerKeys(layer)) {
+        return;
+    }
+#endif
     if (mode_ == PinyinKeyboardMode::Text) {
         setTextKeys();
         return;
@@ -34,6 +87,65 @@ void PinyinKeyboard::toggleMark() {
     isAdditionalMarkOn_ = !isAdditionalMarkOn_;
     updateKeys();
 }
+
+#if USE_CUSTOM_LAYOUT
+PinyinKeyboard::PinyinKeyboard() = default;
+
+PinyinKeyboard::~PinyinKeyboard() {
+    // I18nKeyboard::keys_ would otherwise outlive loader_ and its JSON tree.
+    // Destroy borrowed-label keys first.
+    keys_.clear();
+}
+
+bool PinyinKeyboard::ensureLayoutSnapshot() {
+    if (loader_) {
+        return true;
+    }
+    if (layoutAttempted_) {
+        return false; // One lookup per keyboard object: no per-keystroke retry.
+    }
+    layoutAttempted_ = true;
+    try {
+        // The shared fetch pins the first existing entry, reads it once and
+        // adopts only a completed array-root parse; every failure is
+        // diagnosed there and returns null. On null or an exception the
+        // built-in arrays are used, exactly as before.
+        loader_ =
+            KeyboardLayout::fetchLanguageLayout(pinyinStandardLayoutPath);
+        return loader_ != nullptr;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to fetch standard Pinyin keyboard layout: "
+                      << error.what();
+        return false;
+    }
+}
+
+bool PinyinKeyboard::loadLayerKeys(size_t layer) {
+    try {
+        // Parse a candidate over the in-memory JSON snapshot, not the
+        // filesystem. A failed layer keeps the current keys and loader.
+        auto candidate =
+            std::unique_ptr<KeyboardLayout>(new KeyboardLayout(*loader_));
+        if (!candidate->loadLayerStrict(layer, pinyinAllowedKeyClasses,
+                                        pinyinNumberOfStates)) {
+            return false;
+        }
+        auto nextKeys = std::move(candidate->keys());
+        candidate->keys().clear();
+        // All potentially failing work is done. Destroy old keys before the
+        // JSON they may borrow strings from, then transfer the entire vector
+        // (no null remnants).
+        keys_.clear();
+        loader_ = std::move(candidate);
+        keys_ = std::move(nextKeys);
+        return true;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to load Pinyin keyboard layer: "
+                      << error.what();
+        return false;
+    }
+}
+#endif
 
 const char* PinyinSpaceKey::label(VirtualKeyboard *keyboard) const {
     return keyboard->isPreediting() ? "选定" : "空格";
