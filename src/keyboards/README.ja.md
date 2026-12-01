@@ -192,7 +192,10 @@ mode の要素には `conditions`（名前から整数へのオブジェクト�
 対象範囲で記述していた。本文と食い違う場合、本文が現在のものである。
 
 - MarkKey のプロパティを `keyname` と書いている。ローダが読むのは
-  `keyName` であり、データファイルも `keyName` を使っている。
+  `keyName` である。データファイルの多くは `keyName` を使うが、同梱の
+  ko.json では Text 層の MarkKey 5 件がいまも `keyname` と書いてある。
+  これらのキーは label-only（キー名を入力メソッドへ送らない）として
+  読み込まれる。
 - `AnthyTypingMethodSpaceKey` と `AnthyModeSwitch` を挙げているが、
   実装されているクラス名は `AnthyTypingMethodSwitchKey` と
   `AnthyModeSwitchKey` である。また `EmptyKey`, `ChewingModeSwitchKey`,

@@ -5,15 +5,67 @@
  *
  */
 #include "virtualkeyboardhangul.h"
+#if USE_CUSTOM_LAYOUT
+#include <set>
+#include "virtualkeyboardlayout.h"
+#endif
 
 namespace fcitx::classicui {
 
+#if USE_CUSTOM_LAYOUT
+namespace {
+
+/// The classes the standard KO keyboard can wire: the general keys used by
+/// the bundled ko.json and the built-in Text/Mark arrays, plus the general
+/// ModeSwitchKey, whose switchState() and currentIndex() reach
+/// HangulKeyboard for languageCode "ko" (see virtualkeygeneral.cpp).
+/// Language-specific classes (Pinyin*, Chewing*, Anthy*, ZenkakuHankakuKey)
+/// require a different I18nKeyboard subtype, and CustomModeSwitchKey
+/// requires CustomKeyboard's own state, so neither is adopted here. Case
+/// variants and unknown classes are rejected too, and the layer falls back
+/// to the built-in arrays. The set is a KO constant even while it matches
+/// US and RU: each language decides what its own keyboard can wire.
+const std::set<std::string> koAllowedKeyClasses = {
+    "NormalKey",   "DummyKey",          "ShiftToggleKey",
+    "LanguageSwitchKey",
+    "NumberKey",   "BackSpaceKey",      "SpaceKey",
+    "EnterKey",    "MarkKey",           "UpKey",
+    "DownKey",     "LeftKey",           "RightKey",
+    "ModeSwitchKey",
+};
+
+/// KO displays two states (Text and Mark), the same count as its built-in
+/// switch key and the ko.json ModeSwitchKey metadata.
+constexpr int koNumberOfStates = 2;
+
+/// The bundled standard KO layout file, relative to a PkgData directory.
+/// Fetching, parsing and validation are shared with the other standard
+/// language layouts (see KeyboardLayout::fetchLanguageLayout()). The file
+/// spells four rows per layer through layerOffset [1, 5]; that grouping is
+/// the shared loader's job, not a KO special case.
+constexpr const char *koStandardLayoutPath =
+    "virtualkeyboardui/virtualkeyboardui-ko.json";
+
+} // namespace
+#endif
+
 void HangulKeyboard::updateKeys() {
-    if (mode_ == HangulKeyboardMode::Text) {
-        setTextKeys();
-    } else {
-        setMarkKeys();
+#if USE_CUSTOM_LAYOUT
+    // Text and Mark are the layer indexes of the standard KO JSON: this
+    // language keyboard maps its own modes to layers, so no mode array is
+    // required. Any failure falls through to the built-in arrays while the
+    // mode stays as requested, keeping mode and keys consistent.
+    const size_t layer = static_cast<size_t>(mode_);
+    if (ensureLayoutSnapshot() && loadLayerKeys(layer)) {
+        return;
     }
+#endif
+    if (mode_ == HangulKeyboardMode::Mark) {
+        setMarkKeys();
+        return;
+    }
+
+    setTextKeys();
 }
 
 void HangulKeyboard::switchMode() {
@@ -25,6 +77,66 @@ void HangulKeyboard::switchMode() {
 
     updateKeys();
 }
+
+#if USE_CUSTOM_LAYOUT
+HangulKeyboard::HangulKeyboard() = default;
+
+HangulKeyboard::~HangulKeyboard() {
+    // I18nKeyboard::keys_ would otherwise outlive loader_ and its JSON tree.
+    // Destroy borrowed-label keys first.
+    keys_.clear();
+}
+
+bool HangulKeyboard::ensureLayoutSnapshot() {
+    if (loader_) {
+        return true;
+    }
+    if (layoutAttempted_) {
+        return false; // One lookup per keyboard object: no per-keystroke retry.
+    }
+    layoutAttempted_ = true;
+    try {
+        // The shared fetch pins the first existing entry, reads it once and
+        // adopts only a completed array-root parse; every failure is
+        // diagnosed there and returns null. On null or an exception the
+        // built-in arrays are used.
+        loader_ = KeyboardLayout::fetchLanguageLayout(koStandardLayoutPath);
+        return loader_ != nullptr;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to fetch standard KO keyboard layout: "
+                      << error.what();
+        return false;
+    }
+}
+
+bool HangulKeyboard::loadLayerKeys(size_t layer) {
+    try {
+        // Parse a candidate over the in-memory JSON snapshot, not the
+        // filesystem. A failed layer keeps the current keys and loader.
+        // The shared strict loader reads only "keyName": the five ko.json
+        // MarkKeys that spell "keyname" in lowercase stay label-only keys,
+        // which is the current loader contract, not a KO special case.
+        auto candidate =
+            std::unique_ptr<KeyboardLayout>(new KeyboardLayout(*loader_));
+        if (!candidate->loadLayerStrict(layer, koAllowedKeyClasses,
+                                        koNumberOfStates)) {
+            return false;
+        }
+        auto nextKeys = std::move(candidate->keys());
+        candidate->keys().clear();
+        // All potentially failing work is done. Destroy old keys before the
+        // JSON they may borrow strings from, then transfer the entire vector
+        // (no null remnants).
+        keys_.clear();
+        loader_ = std::move(candidate);
+        keys_ = std::move(nextKeys);
+        return true;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to load KO keyboard layer: " << error.what();
+        return false;
+    }
+}
+#endif
 
 void HangulModeSwitchKey::switchState(VirtualKeyboard *keyboard, InputContext *) {
     keyboard->i18nKeyboard<HangulKeyboard>()->switchMode();

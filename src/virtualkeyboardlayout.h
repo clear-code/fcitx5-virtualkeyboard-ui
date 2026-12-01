@@ -166,6 +166,7 @@ private:
     friend class CustomKeyboard;
     friend class UsKeyboard;
     friend class RussianKeyboard;
+    friend class HangulKeyboard;
     // Strict Custom requirements do not change the general loader's tolerant
     // metadata/key-skipping contract. Only CustomKeyboard uses this entry point.
     bool validateCustom() const;

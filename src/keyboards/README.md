@@ -206,8 +206,10 @@ The older "Custom Keyboard Layout Specification v1.0" document described
 the same JSON format with a different scope. Where it disagrees with
 this file, this file is current:
 
-- It spells the MarkKey property `keyname`; the loader reads `keyName`,
-  which is what the data files use.
+- It spells the MarkKey property `keyname`; the loader reads `keyName`.
+  Most data files use `keyName`, but the bundled ko.json still spells
+  five Text-layer MarkKeys `keyname`; those keys load as label-only
+  keys and send no key name to the input method.
 - It lists `AnthyTypingMethodSpaceKey` and `AnthyModeSwitch`; the
   implemented class names are `AnthyTypingMethodSwitchKey` and
   `AnthyModeSwitchKey`. It does not mention `EmptyKey`,
