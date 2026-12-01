@@ -5,10 +5,59 @@
  *
  */
 #include "virtualkeyboardrussian.h"
+#if USE_CUSTOM_LAYOUT
+#include <set>
+#include "virtualkeyboardlayout.h"
+#endif
 
 namespace fcitx::classicui {
 
+#if USE_CUSTOM_LAYOUT
+namespace {
+
+/// The classes the standard RU keyboard can wire: the general keys used by
+/// the bundled ru.json and the built-in Text/Mark arrays, plus the general
+/// ModeSwitchKey, whose switchState() and currentIndex() reach
+/// RussianKeyboard for languageCode "ru" (see virtualkeygeneral.cpp).
+/// Language-specific classes (Pinyin*, Chewing*, Anthy*, ZenkakuHankakuKey)
+/// require a different I18nKeyboard subtype, and CustomModeSwitchKey
+/// requires CustomKeyboard's own state, so neither is adopted here. Case
+/// variants and unknown classes are rejected too, and the layer falls back
+/// to the built-in arrays. The set is a RU constant even while it matches
+/// US: each language decides what its own keyboard can wire.
+const std::set<std::string> ruAllowedKeyClasses = {
+    "NormalKey",   "DummyKey",          "ShiftToggleKey",
+    "LanguageSwitchKey",
+    "NumberKey",   "BackSpaceKey",      "SpaceKey",
+    "EnterKey",    "MarkKey",           "UpKey",
+    "DownKey",     "LeftKey",           "RightKey",
+    "ModeSwitchKey",
+};
+
+/// RU displays two states (Text and Mark), the same count as its built-in
+/// switch key and the ru.json ModeSwitchKey metadata.
+constexpr int ruNumberOfStates = 2;
+
+/// The bundled standard RU layout file, relative to a PkgData directory.
+/// Fetching, parsing and validation are shared with the other standard
+/// language layouts (see KeyboardLayout::fetchLanguageLayout()).
+constexpr const char *ruStandardLayoutPath =
+    "virtualkeyboardui/virtualkeyboardui-ru.json";
+
+} // namespace
+#endif
+
 void RussianKeyboard::updateKeys() {
+#if USE_CUSTOM_LAYOUT
+    // Text and Mark are the layer indexes of the standard RU JSON: this
+    // language keyboard maps its own modes to layers, so no mode array is
+    // required. Any failure falls through to the built-in arrays while the
+    // mode stays as requested, keeping mode and keys consistent.
+    const size_t layer = static_cast<size_t>(mode_);
+    if (ensureLayoutSnapshot() && loadLayerKeys(layer)) {
+        return;
+    }
+#endif
     if (mode_ == RussianKeyboardMode::Mark) {
         setMarkKeys();
         return;
@@ -26,6 +75,63 @@ void RussianKeyboard::switchMode() {
 
     updateKeys();
 }
+
+#if USE_CUSTOM_LAYOUT
+RussianKeyboard::RussianKeyboard() = default;
+
+RussianKeyboard::~RussianKeyboard() {
+    // I18nKeyboard::keys_ would otherwise outlive loader_ and its JSON tree.
+    // Destroy borrowed-label keys first.
+    keys_.clear();
+}
+
+bool RussianKeyboard::ensureLayoutSnapshot() {
+    if (loader_) {
+        return true;
+    }
+    if (layoutAttempted_) {
+        return false; // One lookup per keyboard object: no per-keystroke retry.
+    }
+    layoutAttempted_ = true;
+    try {
+        // The shared fetch pins the first existing entry, reads it once and
+        // adopts only a completed array-root parse; every failure is
+        // diagnosed there and returns null. On null or an exception the
+        // built-in arrays are used.
+        loader_ = KeyboardLayout::fetchLanguageLayout(ruStandardLayoutPath);
+        return loader_ != nullptr;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to fetch standard RU keyboard layout: "
+                      << error.what();
+        return false;
+    }
+}
+
+bool RussianKeyboard::loadLayerKeys(size_t layer) {
+    try {
+        // Parse a candidate over the in-memory JSON snapshot, not the
+        // filesystem. A failed layer keeps the current keys and loader.
+        auto candidate =
+            std::unique_ptr<KeyboardLayout>(new KeyboardLayout(*loader_));
+        if (!candidate->loadLayerStrict(layer, ruAllowedKeyClasses,
+                                        ruNumberOfStates)) {
+            return false;
+        }
+        auto nextKeys = std::move(candidate->keys());
+        candidate->keys().clear();
+        // All potentially failing work is done. Destroy old keys before the
+        // JSON they may borrow strings from, then transfer the entire vector
+        // (no null remnants).
+        keys_.clear();
+        loader_ = std::move(candidate);
+        keys_ = std::move(nextKeys);
+        return true;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to load RU keyboard layer: " << error.what();
+        return false;
+    }
+}
+#endif
 
 void RussianModeSwitchKey::switchState(VirtualKeyboard *keyboard, InputContext *) {
     keyboard->i18nKeyboard<RussianKeyboard>()->switchMode();

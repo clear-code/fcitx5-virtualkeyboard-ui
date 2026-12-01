@@ -10,7 +10,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardconnection
     testkeyboarddata
     testkeyboardus
-    testkeyboardfetch)
+    testkeyboardfetch
+    testkeyboardru)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -43,12 +44,15 @@ foreach(TESTCASE ${VIRTUALKEYBOARD_LAYOUT_TEST})
     add_test(NAME ${TESTCASE} COMMAND ${TESTCASE})
 endforeach()
 
-# The data and US tests read the layout JSON from the source tree, never
+# The data, US and RU tests read the layout JSON from the source tree, never
 # from an installed prefix.
 target_compile_definitions(testkeyboarddata PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 target_compile_definitions(testkeyboardus PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
+target_compile_definitions(testkeyboardru PRIVATE
+    VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 # The fetch-bound cases fork with alarm(5); ctest must not wait forever if a
 # read ever blocks, so the whole test is bounded here too.
 set_tests_properties(testkeyboardus PROPERTIES TIMEOUT 30)
+set_tests_properties(testkeyboardru PROPERTIES TIMEOUT 30)

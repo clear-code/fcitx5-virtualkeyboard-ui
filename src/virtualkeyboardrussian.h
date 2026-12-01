@@ -10,9 +10,16 @@
 #include "virtualkeyboard.h"
 #include "virtualkeyboardi18n.h"
 #include "virtualkeygeneral.h"
+#if USE_CUSTOM_LAYOUT
+#include <memory>
+#endif
 
 namespace fcitx {
 namespace classicui {
+
+#if USE_CUSTOM_LAYOUT
+class KeyboardLayout;
+#endif
 
 enum class RussianKeyboardMode {
     Text,
@@ -27,10 +34,26 @@ public:
     void updateKeys() override;
     void switchMode();
     RussianKeyboardMode mode() const { return mode_; }
+#if USE_CUSTOM_LAYOUT
+    // Defined in the .cpp: with loader_ only forward declared, the implicit
+    // special members cannot be generated in other translation units.
+    RussianKeyboard();
+    ~RussianKeyboard() override;
+#endif
 
 private:
     void setCyrillicTextKeys();
     void setMarkKeys();
+#if USE_CUSTOM_LAYOUT
+    // The standard RU layout JSON is resolved and parsed once per keyboard
+    // object, on the first updateKeys(). Mode switches reuse that in-memory
+    // snapshot; a failed lookup or layer is never retried, and every failure
+    // keeps the built-in arrays below.
+    bool ensureLayoutSnapshot();
+    bool loadLayerKeys(size_t layer);
+    std::unique_ptr<KeyboardLayout> loader_;
+    bool layoutAttempted_ = false;
+#endif
     RussianKeyboardMode mode_ = RussianKeyboardMode::Text;
 };
 
