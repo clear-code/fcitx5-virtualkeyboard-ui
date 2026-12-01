@@ -138,7 +138,30 @@ bool languageKeyMembers(json_object *item, const char *klassName) {
         if (code && !languageIntInRange(code)) {
             return false;
         }
+    } else if (!strcmp(klassName, "ChewingNumberKey")) {
+        // ChewingNumberKey(label, number, code) is a NormalKey, and pushKey()
+        // hands it json_object_get_string() results directly: a missing or
+        // JSON null "keyName" can arrive as NULL, which std::string cannot
+        // take, and a non-string value arrives as its stringified JSON text
+        // instead of the key name. None of them matches the constructor's
+        // preconditions, so the type is checked before generating.
+        // An empty keyName is not safe either: KeyByNameAndCode turns
+        // an empty name_ into the "None" key, so the key would stop sending
+        // the number that candidate selection relies on, and its label while
+        // selecting candidates would be empty. code follows the NormalKey
+        // contract (this key is a NormalKey): required, integer, and inside
+        // the loader's int range.
+        if (!customString(json_object_object_get(item, "keyName"))) {
+            return false;
+        }
+        if (!languageIntInRange(json_object_object_get(item, "code"))) {
+            return false;
+        }
     }
+    // ChewingNumPadKey(number) and the argument-free Pinyin*/Chewing* switch,
+    // space, enter and toggle keys read no members here: the switch, space,
+    // enter and toggle constructors take nothing, and ChewingNumPadKey's only
+    // input is the row's label string, checked with the string items below.
     return true;
 }
 
@@ -506,8 +529,19 @@ bool KeyboardLayout::validateLanguageKeyRows(
                     return false;
                 }
                 // The string is the key's label: NUL-safe, empty allowed for
-                // the label-only forms.
-                if (!customStringAllowEmpty(item)) {
+                // the label-only forms. ChewingNumberKey and ChewingNumPadKey
+                // are the exception: pushKey() passes this string straight to
+                // their label/number strings, which are the key's only
+                // display and, for ChewingNumPadKey, also the commit text
+                // and the key name. An empty one would show nothing, commit
+                // nothing and dispatch "None"; the built-in arrays never
+                // generate such a key.
+                if (!strcmp(klassName, "ChewingNumberKey") ||
+                    !strcmp(klassName, "ChewingNumPadKey")) {
+                    if (!customString(item)) {
+                        return false;
+                    }
+                } else if (!customStringAllowEmpty(item)) {
                     return false;
                 }
             } else {

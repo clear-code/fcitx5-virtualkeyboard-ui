@@ -341,7 +341,8 @@ int main() {
     });
     // Invalid initial rows/classes and rejected key construction cannot succeed
     // merely because another key on that layer was valid.
-    for (const char *klass : {"Unknown", "AnthyModeSwitchKey", "ModeSwitchKey"}) {
+    for (const char *klass : {"Unknown", "AnthyModeSwitchKey", "ModeSwitchKey",
+                              "PinyinSpaceKey", "ChewingNumberKey"}) {
         reject([=](Document &d) {
             auto *row = json_object_array_get_idx(d.root(), 1);
             set(json_object_array_get_idx(row, 0), "class", json_object_new_string(klass));

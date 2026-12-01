@@ -162,6 +162,20 @@ protected:
     static std::unique_ptr<KeyboardLayout>
     fetchLanguageLayout(const std::string &relativePath);
 
+    // Strict layer load for language keyboards that map their own modes to
+    // layer numbers. Unlike the tolerant load(), the structure, types and
+    // ranges below are checked before anything is adopted, and any skipped
+    // key, invalid row or missing layer makes the whole layer fail, so the
+    // caller can fall back to its built-in array. Custom metadata validation
+    // is not applied here; allowedClasses and expectedStates come from the
+    // calling language keyboard. Language keyboards reach this through their
+    // friend declarations (they hold a separate KeyboardLayout object, and
+    // protected access does not cross types); a test probe reaches it by
+    // derivation, the same pattern as fetchLanguageLayout() above.
+    bool loadLayerStrict(size_t layer,
+                         const std::set<std::string> &allowedClasses,
+                         int expectedStates);
+
 private:
     friend class CustomKeyboard;
     friend class UsKeyboard;
@@ -172,16 +186,6 @@ private:
     bool validateCustom() const;
     bool validateCustomLayer(size_t layer) const;
     bool loadCustomMode(int mode);
-    // Strict layer load for language keyboards that map their own modes to
-    // layer numbers. Unlike the tolerant load(), the structure, types and
-    // ranges below are checked before anything is adopted, and any skipped
-    // key, invalid row or missing layer makes the whole layer fail, so the
-    // caller can fall back to its built-in array. Custom metadata validation
-    // is not applied here; allowedClasses and expectedStates come from the
-    // calling language keyboard.
-    bool loadLayerStrict(size_t layer,
-                         const std::set<std::string> &allowedClasses,
-                         int expectedStates);
     // Metadata shape required by a language keyboard: array root, Keyboard
     // object, NUL-safe strings, numberOfLayers/layerOffset consistency, no
     // overflow in the conversions the loader performs, and a ModeSwitchKey

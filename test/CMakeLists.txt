@@ -12,7 +12,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardus
     testkeyboardfetch
     testkeyboardru
-    testkeyboardko)
+    testkeyboardko
+    testkeyboardlanguagekeys)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -54,6 +55,10 @@ target_compile_definitions(testkeyboardus PRIVATE
 target_compile_definitions(testkeyboardru PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 target_compile_definitions(testkeyboardko PRIVATE
+    VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
+# The language-key test also reads the bundled zh data from the source tree
+# to check it against the strict constructor preconditions.
+target_compile_definitions(testkeyboardlanguagekeys PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 # The fetch-bound cases fork with alarm(5); ctest must not wait forever if a
 # read ever blocks, so the whole test is bounded here too.
