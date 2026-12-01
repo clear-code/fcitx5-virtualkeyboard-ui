@@ -24,7 +24,8 @@ endif()
 # Custom support is compiled even without tests, but is not selected by the
 # addon yet. The static library depends only on public libraries, never MODULE.
 if (ENABLE_CUSTOM_LAYOUT)
-    add_library(virtualkeyboardlayout STATIC virtualkeyboardlayout.cpp virtualkeyboardcustom.cpp)
+    add_library(virtualkeyboardlayout STATIC virtualkeyboardlayout.cpp virtualkeyboardcustom.cpp
+        virtualkeyboardselection.cpp)
     set_target_properties(virtualkeyboardlayout PROPERTIES POSITION_INDEPENDENT_CODE ON)
     target_include_directories(virtualkeyboardlayout PUBLIC ${CMAKE_CURRENT_SOURCE_DIR})
     target_compile_definitions(virtualkeyboardlayout PUBLIC USE_CUSTOM_LAYOUT=1)

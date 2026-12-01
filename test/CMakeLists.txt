@@ -36,3 +36,8 @@ foreach(TESTCASE ${VIRTUALKEYBOARD_LAYOUT_TEST})
         VIRTUALKEYBOARDUI_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/")
     add_test(NAME ${TESTCASE} COMMAND ${TESTCASE})
 endforeach()
+
+# This helper test needs no key classes, window, addon factory or JSON parser.
+add_executable(testkeyboardselection testkeyboardselection.cpp)
+target_link_libraries(testkeyboardselection PRIVATE virtualkeyboardlayout)
+add_test(NAME testkeyboardselection COMMAND testkeyboardselection)
