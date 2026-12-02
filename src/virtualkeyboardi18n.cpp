@@ -14,7 +14,7 @@
 #include "virtualkeyboardhangul.h"
 #include "virtualkeyboardchewing.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 std::tuple<I18nKeyboard *, bool> I18nKeyboardSelector::selectByType(KeyboardType type) {
     // Add case here when adding new keyboard type.

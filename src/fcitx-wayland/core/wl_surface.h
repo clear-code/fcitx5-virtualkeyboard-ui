@@ -3,7 +3,7 @@
 #include <memory>
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 class WlBuffer;
 class WlCallback;
 class WlOutput;
@@ -46,5 +46,5 @@ private:
 static inline wl_surface *rawPointer(WlSurface *p) {
     return p ? static_cast<wl_surface *>(*p) : nullptr;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland
 #endif

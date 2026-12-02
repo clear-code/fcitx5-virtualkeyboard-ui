@@ -15,7 +15,7 @@
 #endif
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 #if USE_CUSTOM_LAYOUT
 class KeyboardLayout;
@@ -268,7 +268,7 @@ protected:
     int currentIndex(VirtualKeyboard *keyboard) override;
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_VIRTUALKEYBOARDANTHY_H_

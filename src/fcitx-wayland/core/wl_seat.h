@@ -3,7 +3,7 @@
 #include <memory>
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 class WlKeyboard;
 class WlPointer;
 class WlTouch;
@@ -38,5 +38,5 @@ private:
 static inline wl_seat *rawPointer(WlSeat *p) {
     return p ? static_cast<wl_seat *>(*p) : nullptr;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland
 #endif

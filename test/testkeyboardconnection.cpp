@@ -17,7 +17,7 @@
 #include <iterator>
 
 using namespace fcitx;
-using namespace fcitx::classicui;
+using namespace fcitx::virtualkeyboardui;
 namespace filesystem = std::filesystem;
 
 namespace {

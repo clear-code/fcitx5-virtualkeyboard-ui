@@ -54,7 +54,7 @@
 #include <vector>
 
 using namespace fcitx;
-using namespace fcitx::classicui;
+using namespace fcitx::virtualkeyboardui;
 namespace stdfs = std::filesystem;
 
 namespace {

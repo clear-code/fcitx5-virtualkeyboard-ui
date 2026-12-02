@@ -4,7 +4,7 @@
 #include "wl_callback.h"
 #include "wl_output.h"
 #include "wl_region.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_surface_listener WlSurface::listener = {
     [](void *data, wl_surface *wldata, wl_output *output) {
         auto *obj = static_cast<WlSurface *>(data);
@@ -68,4 +68,4 @@ void WlSurface::damageBuffer(int32_t x, int32_t y, int32_t width,
                              int32_t height) {
     return wl_surface_damage_buffer(*this, x, y, width, height);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

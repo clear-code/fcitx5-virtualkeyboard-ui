@@ -9,7 +9,7 @@
 #include "virtualkeyboardi18n.h"
 #include "virtualkeygeneral.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 class KeyboardLayout;
 
@@ -65,6 +65,6 @@ private:
     bool updateInputPanel_;
 };
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui
 #endif // USE_CUSTOM_LAYOUT
 #endif

@@ -1,7 +1,7 @@
 #include "wl_touch.h"
 #include <cassert>
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_touch_listener WlTouch::listener = {
     [](void *data, wl_touch *wldata, uint32_t serial, uint32_t time,
        wl_surface *surface, int32_t id, wl_fixed_t x, wl_fixed_t y) {
@@ -63,4 +63,4 @@ void WlTouch::destructor(wl_touch *data) {
         return wl_touch_destroy(data);
     }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

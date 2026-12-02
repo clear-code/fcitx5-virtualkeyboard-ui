@@ -1,6 +1,6 @@
 #include "wl_data_source.h"
 #include <cassert>
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_data_source_listener WlDataSource::listener = {
     [](void *data, wl_data_source *wldata, const char *mimeType) {
         auto *obj = static_cast<WlDataSource *>(data);
@@ -50,4 +50,4 @@ void WlDataSource::offer(const char *mimeType) {
 void WlDataSource::setActions(uint32_t dndActions) {
     return wl_data_source_set_actions(*this, dndActions);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

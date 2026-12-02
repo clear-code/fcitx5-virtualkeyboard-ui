@@ -15,7 +15,7 @@
 #include "virtualkeygeneral.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class KeyboardLayout {
 public:
@@ -269,7 +269,7 @@ private:
     std::map<std::string, int> modeOffsets_;
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_VIRTUALKEYBOARDLAYOUT_H_

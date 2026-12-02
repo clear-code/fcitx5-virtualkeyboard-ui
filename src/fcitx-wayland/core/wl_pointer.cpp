@@ -1,7 +1,7 @@
 #include "wl_pointer.h"
 #include <cassert>
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_pointer_listener WlPointer::listener = {
     [](void *data, wl_pointer *wldata, uint32_t serial, wl_surface *surface,
        wl_fixed_t surfaceX, wl_fixed_t surfaceY) {
@@ -85,4 +85,4 @@ void WlPointer::setCursor(uint32_t serial, WlSurface *surface, int32_t hotspotX,
     return wl_pointer_set_cursor(*this, serial, rawPointer(surface), hotspotX,
                                  hotspotY);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

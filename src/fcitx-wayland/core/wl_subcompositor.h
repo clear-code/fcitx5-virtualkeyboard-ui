@@ -3,7 +3,7 @@
 #include <memory>
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 class WlSubsurface;
 class WlSurface;
 class WlSubcompositor final {
@@ -31,5 +31,5 @@ private:
 static inline wl_subcompositor *rawPointer(WlSubcompositor *p) {
     return p ? static_cast<wl_subcompositor *>(*p) : nullptr;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland
 #endif

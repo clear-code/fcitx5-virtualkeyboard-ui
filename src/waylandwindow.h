@@ -14,7 +14,7 @@
 #include "wl_surface.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class WaylandWindow : public Window, public TrackableObject<WaylandWindow> {
 public:
@@ -68,7 +68,7 @@ protected:
 
 void bufferToSurfaceSize(enum wl_output_transform buffer_transform,
                          int32_t buffer_scale, int32_t *width, int32_t *height);
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_WAYLANDWINDOW_H_

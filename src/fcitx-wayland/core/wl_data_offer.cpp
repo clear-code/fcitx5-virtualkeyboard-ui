@@ -1,6 +1,6 @@
 #include "wl_data_offer.h"
 #include <cassert>
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_data_offer_listener WlDataOffer::listener = {
     [](void *data, wl_data_offer *wldata, const char *mimeType) {
         auto *obj = static_cast<WlDataOffer *>(data);
@@ -39,4 +39,4 @@ void WlDataOffer::finish() { return wl_data_offer_finish(*this); }
 void WlDataOffer::setActions(uint32_t dndActions, uint32_t preferredAction) {
     return wl_data_offer_set_actions(*this, dndActions, preferredAction);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

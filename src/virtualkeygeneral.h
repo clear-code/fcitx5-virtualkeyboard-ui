@@ -10,7 +10,7 @@
 #include "virtualkeyboard.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 /*
  * For making empty space in keyboard layout.
@@ -327,7 +327,7 @@ private:
     bool pressed_ = false;
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_VIRTUALKEYGENERAL_H_

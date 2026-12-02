@@ -7,7 +7,7 @@
 
 #include "outputinformation.h"
 
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 
 class OutputInfomationData {
 public:
@@ -119,4 +119,4 @@ int32_t OutputInfomation::scale() const {
     FCITX_D();
     return d->current_.scale_;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

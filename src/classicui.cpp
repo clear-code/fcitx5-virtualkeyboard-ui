@@ -24,7 +24,7 @@
 #include "waylandui.h"
 #endif
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 FCITX_DEFINE_LOG_CATEGORY(classicui_logcategory, "classicui");
 
@@ -335,6 +335,6 @@ bool ClassicUI::showLayoutNameInIcon() const {
     return *config_.showLayoutNameInIcon;
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui
 
-FCITX_ADDON_FACTORY(fcitx::classicui::ClassicUIFactory);
+FCITX_ADDON_FACTORY(fcitx::virtualkeyboardui::ClassicUIFactory);

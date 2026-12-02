@@ -5,7 +5,7 @@
 #include "virtualkeyboardcustom.h"
 #include "virtualkeyboardlayout.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 CustomKeyboard::CustomKeyboard(std::unique_ptr<KeyboardLayout> loader)
     : loader_(std::move(loader)) {}
@@ -114,4 +114,4 @@ void CustomModeSwitchKey::switchState(VirtualKeyboard *keyboard, InputContext *)
     }
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

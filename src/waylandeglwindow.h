@@ -17,7 +17,7 @@
 #include "waylandwindow.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class WaylandEGLWindow : public WaylandWindow {
 public:
@@ -37,7 +37,7 @@ private:
     UniqueCPtr<cairo_surface_t, cairo_surface_destroy> cairoSurface_;
     std::unique_ptr<wayland::WlCallback> callback_;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif

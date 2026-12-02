@@ -3,7 +3,7 @@
 #include "wl_output.h"
 #include "wl_seat.h"
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_shell_surface_listener WlShellSurface::listener = {
     [](void *data, wl_shell_surface *wldata, uint32_t serial) {
         auto *obj = static_cast<WlShellSurface *>(data);
@@ -66,4 +66,4 @@ void WlShellSurface::setTitle(const char *title) {
 void WlShellSurface::setClass(const char *class_) {
     return wl_shell_surface_set_class(*this, class_);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

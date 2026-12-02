@@ -17,7 +17,7 @@
 #include "common.h"
 #include "xcbmenu.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 #define SYSTEM_TRAY_REQUEST_DOCK 0
 #define SYSTEM_TRAY_BEGIN_MESSAGE 1
@@ -515,4 +515,4 @@ void XCBTrayWindow::updateInputMethodMenu() {
         menu_.insertAction(&separatorActions_[0], &inputMethodAction);
     }
 }
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

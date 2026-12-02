@@ -1,7 +1,7 @@
 #include "wl_keyboard.h"
 #include <cassert>
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_keyboard_listener WlKeyboard::listener = {
     [](void *data, wl_keyboard *wldata, uint32_t format, int32_t fd,
        uint32_t size) {
@@ -68,4 +68,4 @@ void WlKeyboard::destructor(wl_keyboard *data) {
         return wl_keyboard_destroy(data);
     }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

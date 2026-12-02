@@ -16,8 +16,8 @@ int main() {
 
     // DummyKey
     std::cout << "TEST DummyKey" << std::endl;
-    std::vector<fcitx::classicui::VirtualKey *> keys;
-    keys.emplace_back(new fcitx::classicui::DummyKey());
+    std::vector<fcitx::virtualkeyboardui::VirtualKey *> keys;
+    keys.emplace_back(new fcitx::virtualkeyboardui::DummyKey());
     keys.back()->setCustomLayout(0.5);
     tester->testLoadKey(keys, "{\"class\":\"DummyKey\",\"scale\":0.5}");
 
@@ -25,7 +25,7 @@ int main() {
     std::cout << "TEST NormalKey" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("й", 24, "Й", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("й", 24, "Й", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(
         keys,
@@ -33,7 +33,7 @@ int main() {
     std::cout << "TEST NormalKey width(int)" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("й", 24, "Й", false, 60.0));
+        new fcitx::virtualkeyboardui::NormalKey("й", 24, "Й", false, 60.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(keys,
                         "{\"class\":\"NormalKey\",\"code\":24,\"upperLabel\":"
@@ -41,7 +41,7 @@ int main() {
     std::cout << "TEST NormalKey width(double)" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("й", 24, "Й", false, 60.0));
+        new fcitx::virtualkeyboardui::NormalKey("й", 24, "Й", false, 60.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(keys,
                         "{\"class\":\"NormalKey\",\"code\":24,\"upperLabel\":"
@@ -52,13 +52,13 @@ int main() {
     keys.clear();
     std::vector<std::string> labels;
     labels.push_back("A");
-    keys.emplace_back(new fcitx::classicui::ModeSwitchKey("A#", 2, labels));
+    keys.emplace_back(new fcitx::virtualkeyboardui::ModeSwitchKey("A#", 2, labels));
     keys.back()->setCustomLayout(2.0);
     tester->testLoadKey(keys,
                         "{\"class\":\"ModeSwitchKey\",\"scale\":2.0},\"A#\"");
     std::cout << "TEST ModeSwitchKey width" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::ModeSwitchKey("A#", 2, labels));
+    keys.emplace_back(new fcitx::virtualkeyboardui::ModeSwitchKey("A#", 2, labels));
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys,
                         "{\"class\":\"ModeSwitchKey\",\"width\":100.0},\"A#\"");
@@ -66,29 +66,29 @@ int main() {
     // ShiftToggleKey
     std::cout << "TEST ShiftToogleKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::ShiftToggleKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::ShiftToggleKey());
     // FIXME: don't ignore label
     tester->testLoadKey(keys, "{\"class\":\"ShiftToggleKey\"},\"⇧\"");
     std::cout << "TEST ShiftToogleKey(int)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::ShiftToggleKey(40.0));
+    keys.emplace_back(new fcitx::virtualkeyboardui::ShiftToggleKey(40.0));
     tester->testLoadKey(keys,
                         "{\"class\":\"ShiftToggleKey\",\"width\":40},\"⇧\"");
     std::cout << "TEST ShiftToogleKey(double)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::ShiftToggleKey(40.0));
+    keys.emplace_back(new fcitx::virtualkeyboardui::ShiftToggleKey(40.0));
     tester->testLoadKey(keys,
                         "{\"class\":\"ShiftToggleKey\",\"width\":40.0},\"⇧\"");
 
     // LanguageSwitchKey
     std::cout << "TEST LanguageSwitchKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::LanguageSwitchKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::LanguageSwitchKey());
     tester->testLoadKey(keys, "{\"class\":\"LanguageSwitchKey\"},\"JP\"");
     // LanguageSwitchKey (width)
     std::cout << "TEST LanguageSwitchKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::LanguageSwitchKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::LanguageSwitchKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(
         keys, "{\"class\":\"LanguageSwitchKey\", \"width\": 100.0},\"JP\"");
@@ -96,11 +96,11 @@ int main() {
     // NumberKey
     std::cout << "TEST NumberKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::NumberKey("1", 10));
+    keys.emplace_back(new fcitx::virtualkeyboardui::NumberKey("1", 10));
     tester->testLoadKey(keys, "{\"class\":\"NumberKey\",\"code\":10},\"1\"");
     std::cout << "TEST NumberKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::NumberKey("1", 10));
+    keys.emplace_back(new fcitx::virtualkeyboardui::NumberKey("1", 10));
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(
         keys, "{\"class\":\"NumberKey\",\"code\":10,\"width\":100.0},\"1\"");
@@ -108,11 +108,11 @@ int main() {
     // BackSpaceKey
     std::cout << "TEST BackSpaceKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::BackSpaceKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::BackSpaceKey());
     tester->testLoadKey(keys, "{\"class\":\"BackSpaceKey\"},\"Back\"");
     std::cout << "TEST BackSpaceKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::BackSpaceKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::BackSpaceKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(
         keys, "{\"class\":\"BackSpaceKey\",\"width\": 100.0},\"Back\"");
@@ -120,25 +120,25 @@ int main() {
     // SpaceKey
     std::cout << "TEST SpaceKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::SpaceKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::SpaceKey());
     keys.back()->setCustomLayout(2.0);
     tester->testLoadKey(keys, "{\"class\":\"SpaceKey\",\"scale\":2.0},\"\"");
     std::cout << "TEST SpaceKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::SpaceKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::SpaceKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys, "{\"class\":\"SpaceKey\",\"width\":100.0},\"\"");
 
     // EnterKey
     std::cout << "TEST EnterKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::EnterKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::EnterKey());
     keys.back()->setCustomLayout(1.5);
     tester->testLoadKey(keys,
                         "{\"class\":\"EnterKey\",\"scale\":1.5},\"Enter\"");
     std::cout << "TEST EnterKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::EnterKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::EnterKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys,
                         "{\"class\":\"EnterKey\",\"width\":100.0},\"Enter\"");
@@ -146,32 +146,32 @@ int main() {
     // MarkKey
     std::cout << "TEST MarkKey (label only)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::MarkKey("."));
+    keys.emplace_back(new fcitx::virtualkeyboardui::MarkKey("."));
     tester->setMarkKey("\"width\":60.0");
     tester->testLoadKey(keys, "{\"class\":\"MarkKey\"},\".\"");
     std::cout << "TEST MarkKey (label, keyName)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::MarkKey(".", "period"));
+    keys.emplace_back(new fcitx::virtualkeyboardui::MarkKey(".", "period"));
     tester->testLoadKey(keys,
                         "{\"class\":\"MarkKey\",\"keyName\":\"period\"},\".\"");
     std::cout << "TEST MarkKey (label, keyName, code, withShift)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::MarkKey(",", "comma", 61, true));
+    keys.emplace_back(new fcitx::virtualkeyboardui::MarkKey(",", "comma", 61, true));
     tester->testLoadKey(keys,
                         "{\"class\":\"MarkKey\",\"keyName\":\"comma\",\"code\":"
                         "61, \"withShift\":true},\",\"");
     std::cout << "TEST MarkKey rouble sign (label)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::MarkKey("\u20BD"));
+    keys.emplace_back(new fcitx::virtualkeyboardui::MarkKey("\u20BD"));
     tester->testLoadKey(keys, "{\"class\":\"MarkKey\"},\"\u20BD,\"");
     std::cout << "TEST MarkKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::MarkKey("."));
+    keys.emplace_back(new fcitx::virtualkeyboardui::MarkKey("."));
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys, "{\"class\":\"MarkKey\",\"width\":100.0},\".\"");
     std::cout << "TEST MarkKey (default width=50.0)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::MarkKey("."));
+    keys.emplace_back(new fcitx::virtualkeyboardui::MarkKey("."));
     keys.back()->setCustomWidth(50.0);
     tester->setMarkKey("\"width\":50.0");
     tester->testLoadKey(keys, "{\"class\":\"MarkKey\"},\".\"");
@@ -180,44 +180,44 @@ int main() {
     // UpKey
     std::cout << "TEST UpKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::UpKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::UpKey());
     tester->testLoadKey(keys, "{\"class\":\"UpKey\"},\"↑\"");
     std::cout << "TEST UpKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::UpKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::UpKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys, "{\"class\":\"UpKey\",\"width\":100.0},\"↑\"");
 
     // DownKey
     std::cout << "TEST DownKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::DownKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::DownKey());
     tester->testLoadKey(keys, "{\"class\":\"DownKey\"},\"↓\"");
     std::cout << "TEST DownKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::DownKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::DownKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys, "{\"class\":\"DownKey\",\"width\":100.0},\"↓\"");
 
     // RightKey
     std::cout << "TEST RightKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::RightKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::RightKey());
     tester->testLoadKey(keys, "{\"class\":\"RightKey\"},\"→\"");
     std::cout << "TEST RightKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::RightKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::RightKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys, "{\"class\":\"RightKey\",\"width\":100.0},\"→\"");
 
     // LeftKey
     std::cout << "TEST LeftKey" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::LeftKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::LeftKey());
     tester->testLoadKey(keys, "{\"class\":\"LeftKey\"},\"←\"");
     std::cout << "TEST LeftKey (width)" << std::endl;
     keys.clear();
-    keys.emplace_back(new fcitx::classicui::LeftKey());
+    keys.emplace_back(new fcitx::virtualkeyboardui::LeftKey());
     keys.back()->setCustomWidth(100.0);
     tester->testLoadKey(keys, "{\"class\":\"LeftKey\",\"width\":100.0},\"←\"");
 
@@ -240,7 +240,7 @@ int main() {
     std::cout << "TEST unknown class after a valid key" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(
         keys,
@@ -252,7 +252,7 @@ int main() {
     std::cout << "TEST ModeSwitchKey without state labels" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->setModeSwitchKey("");
     tester->testLoadKey(
@@ -280,9 +280,9 @@ int main() {
     std::cout << "TEST class is not reused after an invalid class" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("c", 24, "C", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("c", 24, "C", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(
         keys,
@@ -296,7 +296,7 @@ int main() {
     std::cout << "TEST invalid key at the end of a row" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->setLayerOffset("1,3");
     tester->testLoadKey(
@@ -331,7 +331,7 @@ int main() {
               << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(
         keys,
@@ -343,7 +343,7 @@ int main() {
               << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(
         keys,
@@ -355,7 +355,7 @@ int main() {
               << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->testLoadKey(
         keys,
@@ -370,7 +370,7 @@ int main() {
               << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->setMarkKey("\"width\":60.0");
     tester->testLoadKey(
@@ -383,7 +383,7 @@ int main() {
     std::cout << "TEST rejected MarkKey at the end of a row" << std::endl;
     keys.clear();
     keys.emplace_back(
-        new fcitx::classicui::NormalKey("a", 24, "A", false, 50.0));
+        new fcitx::virtualkeyboardui::NormalKey("a", 24, "A", false, 50.0));
     tester->setNormalKey("\"useLabelAsKeyName\":false,\"width\":50.0");
     tester->setLayerOffset("1,3");
     tester->testLoadKey(

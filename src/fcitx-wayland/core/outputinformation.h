@@ -11,7 +11,7 @@
 
 #include <string>
 
-namespace fcitx {
+namespace fcitx::virtualkeyboardui {
 namespace wayland {
 
 class OutputInfomationPrivate;
@@ -41,6 +41,6 @@ private:
     FCITX_DECLARE_PRIVATE(OutputInfomation);
 };
 } // namespace wayland
-} // namespace fcitx
+} // namespace fcitx::virtualkeyboardui
 
 #endif // _FCITX_WAYLAND_CORE_OUTPUTINFORMATION_H_

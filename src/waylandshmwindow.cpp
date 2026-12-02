@@ -8,7 +8,7 @@
 #include "waylandshmwindow.h"
 #include "common.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 namespace {
 
@@ -112,4 +112,4 @@ void WaylandShmWindow::hide() {
     surface_->commit();
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

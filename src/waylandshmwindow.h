@@ -15,7 +15,7 @@
 #include "wl_shm.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class WaylandShmWindow : public WaylandWindow {
 public:
@@ -37,7 +37,7 @@ private:
     bool pending_ = false;
     std::unique_ptr<EventSource> deferEvent_;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_WAYLANDSHMWINDOW_H_

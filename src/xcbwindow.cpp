@@ -11,7 +11,7 @@
 #include <xcb/xcb_aux.h>
 #include "common.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 XCBWindow::XCBWindow(XCBUI *ui, int width, int height) : ui_(ui) {
     Window::resize(width, height);
@@ -148,4 +148,4 @@ void XCBWindow::render() {
     xcb_flush(ui_->connection());
     CLASSICUI_DEBUG() << "Render";
 }
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

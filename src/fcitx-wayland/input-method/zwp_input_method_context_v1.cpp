@@ -1,7 +1,7 @@
 #include "zwp_input_method_context_v1.h"
 #include <cassert>
 #include "wl_keyboard.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct zwp_input_method_context_v1_listener
     ZwpInputMethodContextV1::listener = {
         [](void *data, zwp_input_method_context_v1 *wldata, const char *text,
@@ -105,4 +105,4 @@ void ZwpInputMethodContextV1::textDirection(uint32_t serial,
                                             uint32_t direction) {
     return zwp_input_method_context_v1_text_direction(*this, serial, direction);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

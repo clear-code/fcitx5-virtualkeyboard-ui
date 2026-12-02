@@ -1,6 +1,6 @@
 #include "wl_callback.h"
 #include <cassert>
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_callback_listener WlCallback::listener = {
     [](void *data, wl_callback *wldata, uint32_t callbackData) {
         auto *obj = static_cast<WlCallback *>(data);
@@ -16,4 +16,4 @@ WlCallback::WlCallback(wl_callback *data)
 void WlCallback::destructor(wl_callback *data) {
     { return wl_callback_destroy(data); }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

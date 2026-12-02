@@ -7,7 +7,7 @@
 
 #include "window.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 Window::Window() {}
 
@@ -15,4 +15,4 @@ void Window::resize(unsigned int width, unsigned int height) {
     width_ = width;
     height_ = height;
 }
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

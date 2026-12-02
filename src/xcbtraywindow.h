@@ -12,7 +12,7 @@
 #include "xcbwindow.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class XCBTrayWindow : public XCBWindow {
 public:
@@ -76,7 +76,7 @@ private:
     std::list<SimpleAction> groupActions_;
     std::list<SimpleAction> inputMethodActions_;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_XCBTRAYWINDOW_H_

@@ -12,7 +12,7 @@
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
 
-namespace fcitx {
+namespace fcitx::virtualkeyboardui {
 namespace wayland {
 
 class WlShm;
@@ -48,6 +48,6 @@ private:
     uint32_t width_, height_;
 };
 } // namespace wayland
-} // namespace fcitx
+} // namespace fcitx::virtualkeyboardui
 
 #endif // _FCITX_WAYLAND_CORE_BUFFER_H_

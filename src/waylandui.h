@@ -24,7 +24,7 @@
 #endif
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class WaylandWindow;
 class WaylandInputWindow;
@@ -90,7 +90,7 @@ private:
     cairo_device_t *argbDevice_ = nullptr;
 #endif
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_WAYLANDUI_H_

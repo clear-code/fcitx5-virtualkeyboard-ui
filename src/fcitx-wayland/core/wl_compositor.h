@@ -3,7 +3,7 @@
 #include <memory>
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 class WlRegion;
 class WlSurface;
 class WlCompositor final {
@@ -32,5 +32,5 @@ private:
 static inline wl_compositor *rawPointer(WlCompositor *p) {
     return p ? static_cast<wl_compositor *>(*p) : nullptr;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland
 #endif

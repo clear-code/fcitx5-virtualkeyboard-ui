@@ -17,7 +17,7 @@
 #define BTN_LEFT 0x110
 #endif
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 WaylandInputWindow::WaylandInputWindow(WaylandUI *ui)
     : InputWindow(ui->parent()), ui_(ui), window_(ui->newWindow()) {
@@ -224,4 +224,4 @@ void WaylandInputWindow::repaint() {
     }
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

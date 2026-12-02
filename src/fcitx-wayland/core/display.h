@@ -19,7 +19,7 @@
 #include "outputinformation.h"
 #include "wl_registry.h"
 
-namespace fcitx {
+namespace fcitx::virtualkeyboardui {
 namespace wayland {
 
 class WlOutput;
@@ -153,6 +153,6 @@ private:
     std::unordered_map<WlOutput *, OutputInfomation> outputInfo_;
 };
 } // namespace wayland
-} // namespace fcitx
+} // namespace fcitx::virtualkeyboardui
 
 #endif // _FCITX_WAYLAND_CORE_DISPLAY_H_

@@ -19,7 +19,7 @@
 #include "outputinformation.h"
 #include "wl_registry.h"
 
-namespace fcitx {
+namespace fcitx::virtualkeyboardui {
 namespace wayland {
 
 class WlOutput;
@@ -144,6 +144,6 @@ private:
         requestedGlobals_;
 };
 } // namespace wayland
-} // namespace fcitx
+} // namespace fcitx::virtualkeyboardui
 
 #endif // _FCITX_WAYLAND_CORE_BORROWED_DISPLAY_H_

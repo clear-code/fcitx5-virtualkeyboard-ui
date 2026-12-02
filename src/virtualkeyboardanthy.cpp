@@ -11,7 +11,7 @@
 #include "virtualkeyboardlayout.h"
 #endif
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 #if USE_CUSTOM_LAYOUT
 namespace {

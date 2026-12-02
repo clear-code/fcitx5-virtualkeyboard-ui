@@ -13,7 +13,7 @@
 
 FCITX_DEFINE_LOG_CATEGORY(keyboard, "keyboard")
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 #if USE_CUSTOM_LAYOUT
 namespace {
@@ -449,4 +449,4 @@ std::tuple<VirtualKey *, bool> VirtualKeyboard::findClickedKey(int x, int y) {
     return {nullptr, false};
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

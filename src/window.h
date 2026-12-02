@@ -11,7 +11,7 @@
 #include "fcitx/userinterface.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class Window {
 public:
@@ -29,7 +29,7 @@ protected:
     unsigned int width_ = 100;
     unsigned int height_ = 100;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_WINDOW_H_

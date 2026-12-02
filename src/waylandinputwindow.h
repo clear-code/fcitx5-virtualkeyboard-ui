@@ -11,7 +11,7 @@
 #include "zwp_input_panel_surface_v1.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class WaylandUI;
 class WaylandWindow;
@@ -47,7 +47,7 @@ private:
     int heightAtPrevPointerEvent_ = 0;
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_WAYLANDINPUTWINDOW_H_

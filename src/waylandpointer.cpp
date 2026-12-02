@@ -9,7 +9,7 @@
 #include "waylandwindow.h"
 #include "wl_surface.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 WaylandPointer::WaylandPointer(wayland::WlSeat *seat) {
     capConn_ = seat->capabilities().connect([this, seat](uint32_t caps) {
@@ -93,4 +93,4 @@ void WaylandPointer::initTouch() {
     });
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

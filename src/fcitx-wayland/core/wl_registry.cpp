@@ -1,6 +1,6 @@
 #include "wl_registry.h"
 #include <cassert>
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 
 class WlOutput;
 
@@ -25,4 +25,4 @@ WlRegistry::WlRegistry(wl_registry *data)
 void WlRegistry::destructor(wl_registry *data) {
     { return wl_registry_destroy(data); }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

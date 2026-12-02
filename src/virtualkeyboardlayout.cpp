@@ -22,7 +22,7 @@
 #include <fcitx-utils/standardpath.h>
 #include <fcitx-utils/stringutils.h>
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 namespace {
 
@@ -2004,4 +2004,4 @@ bool KeyboardLayout::loadKeyLayout(size_t offset) {
     return true;
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

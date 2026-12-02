@@ -16,7 +16,7 @@
 
 namespace fcitx { class InputMethodManager; }
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 class I18nKeyboard;
 enum class KeyboardType;
@@ -183,5 +183,5 @@ KeyboardSelectionEvaluation evaluateCurrentKeyboardSelection(
     const fcitx::InputMethodManager &manager,
     const std::optional<KeyboardSelectionIdentity> &current = std::nullopt);
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui
 #endif

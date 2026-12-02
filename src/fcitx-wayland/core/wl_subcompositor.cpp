@@ -2,7 +2,7 @@
 #include <cassert>
 #include "wl_subsurface.h"
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 WlSubcompositor::WlSubcompositor(wl_subcompositor *data)
     : version_(wl_subcompositor_get_version(data)), data_(data) {
     wl_subcompositor_set_user_data(*this, this);
@@ -18,4 +18,4 @@ WlSubsurface *WlSubcompositor::getSubsurface(WlSurface *surface,
     return new WlSubsurface(wl_subcompositor_get_subsurface(
         *this, rawPointer(surface), rawPointer(parent)));
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

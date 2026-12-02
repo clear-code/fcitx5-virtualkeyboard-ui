@@ -3,7 +3,7 @@
 #include <memory>
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 class WlShmPool;
 class WlShm final {
 public:
@@ -32,5 +32,5 @@ private:
 static inline wl_shm *rawPointer(WlShm *p) {
     return p ? static_cast<wl_shm *>(*p) : nullptr;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland
 #endif

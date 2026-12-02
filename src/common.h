@@ -12,16 +12,16 @@
 #include "fcitx-utils/log.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 template <typename T>
 using GObjectUniquePtr = UniqueCPtr<T, g_object_unref>;
 
 FCITX_DECLARE_LOG_CATEGORY(classicui_logcategory);
 #define CLASSICUI_DEBUG()                                                      \
-    FCITX_LOGC(::fcitx::classicui::classicui_logcategory, Debug)
+    FCITX_LOGC(::fcitx::virtualkeyboardui::classicui_logcategory, Debug)
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX5_UI_CLASSIC_COMMON_H_

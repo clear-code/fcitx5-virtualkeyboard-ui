@@ -3,7 +3,7 @@
 #include "wl_data_offer.h"
 #include "wl_data_source.h"
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_data_device_listener WlDataDevice::listener = {
     [](void *data, wl_data_device *wldata, wl_data_offer *id) {
         auto *obj = static_cast<WlDataDevice *>(data);
@@ -78,4 +78,4 @@ void WlDataDevice::startDrag(WlDataSource *source, WlSurface *origin,
 void WlDataDevice::setSelection(WlDataSource *source, uint32_t serial) {
     return wl_data_device_set_selection(*this, rawPointer(source), serial);
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

@@ -15,7 +15,7 @@
 #include "fcitx/userinterfacemanager.h"
 #include "common.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 XCBMenu::XCBMenu(XCBUI *ui, MenuPool *pool, Menu *menu)
     : XCBWindow(ui), pool_(pool), menu_(menu) {
@@ -666,4 +666,4 @@ XCBMenu *MenuPool::findOrCreateMenu(XCBUI *ui, Menu *menu) {
     return &result.first->second.first;
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

@@ -13,7 +13,7 @@
 #include "wl_touch.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class WaylandWindow;
 
@@ -33,7 +33,7 @@ private:
     ScopedConnection capConn_;
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_WAYLANDPOINTER_H_

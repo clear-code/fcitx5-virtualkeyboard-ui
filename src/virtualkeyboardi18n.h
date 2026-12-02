@@ -18,7 +18,7 @@ FCITX_DECLARE_LOG_CATEGORY(keyboard);
 #endif
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 enum class KeyboardType {
     Unknown,
@@ -91,7 +91,7 @@ public:
     }
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_VIRTUALKEYBOARDI18N_H_

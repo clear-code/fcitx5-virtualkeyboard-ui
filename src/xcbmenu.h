@@ -13,7 +13,7 @@
 #include "xcbwindow.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class MenuPool;
 
@@ -109,7 +109,7 @@ private:
     std::unique_ptr<EventSourceTime> popupMenuTimer_;
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_XCBMENU_H_

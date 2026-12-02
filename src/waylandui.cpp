@@ -28,7 +28,7 @@
 
 #endif
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 #ifdef CAIRO_EGL_FOUND
 
@@ -332,4 +332,4 @@ std::unique_ptr<WaylandWindow> WaylandUI::newWindow() {
         return std::make_unique<WaylandShmWindow>(this);
     }
 }
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

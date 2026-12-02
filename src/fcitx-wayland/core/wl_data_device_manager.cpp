@@ -3,7 +3,7 @@
 #include "wl_data_device.h"
 #include "wl_data_source.h"
 #include "wl_seat.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 WlDataDeviceManager::WlDataDeviceManager(wl_data_device_manager *data)
     : version_(wl_data_device_manager_get_version(data)), data_(data) {
     wl_data_device_manager_set_user_data(*this, this);
@@ -18,4 +18,4 @@ WlDataDevice *WlDataDeviceManager::getDataDevice(WlSeat *seat) {
     return new WlDataDevice(
         wl_data_device_manager_get_data_device(*this, rawPointer(seat)));
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

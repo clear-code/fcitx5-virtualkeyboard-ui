@@ -9,7 +9,7 @@
 #include "wl_output.h"
 #include "wl_registry.h"
 
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 
 void BorrowedDisplay::createGlobalHelper(
     GlobalsFactoryBase *factory,
@@ -128,4 +128,4 @@ void BorrowedDisplay::removeOutput(wayland::WlOutput *output) {
     outputInfo_.erase(output);
 }
 
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

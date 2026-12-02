@@ -17,7 +17,7 @@
 #include "fcitx/misc_p.h"
 #include "classicui.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 auto newPangoLayout(PangoContext *context) {
     GObjectUniquePtr<PangoLayout> ptr(pango_layout_new(context));
@@ -751,4 +751,4 @@ bool InputWindow::hover(int x, int y) {
     return needRepaint;
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

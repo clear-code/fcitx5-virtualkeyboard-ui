@@ -12,7 +12,7 @@
 #include "classicui.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class XCBInputWindow;
 class XCBTrayWindow;
@@ -105,7 +105,7 @@ private:
 
 void addEventMaskToWindow(xcb_connection_t *conn, xcb_window_t wid,
                           uint32_t mask);
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_XCBUI_H_

@@ -30,7 +30,7 @@
 #endif
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class UIInterface {
 public:
@@ -202,7 +202,7 @@ private:
     mutable Theme subconfigTheme_;
     bool suspended_ = true;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_CLASSICUI_H_

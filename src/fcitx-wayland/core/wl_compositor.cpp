@@ -2,7 +2,7 @@
 #include <cassert>
 #include "wl_region.h"
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 WlCompositor::WlCompositor(wl_compositor *data)
     : version_(wl_compositor_get_version(data)), data_(data) {
     wl_compositor_set_user_data(*this, this);
@@ -16,4 +16,4 @@ WlSurface *WlCompositor::createSurface() {
 WlRegion *WlCompositor::createRegion() {
     return new WlRegion(wl_compositor_create_region(*this));
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

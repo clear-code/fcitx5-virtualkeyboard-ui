@@ -16,7 +16,7 @@
 #include "virtualkeyboard.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class ClassicUI;
 
@@ -103,7 +103,7 @@ protected:
     size_t candidatesHeight_ = 0;
     int hoverIndex_ = -1;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_INPUTWINDOW_H_

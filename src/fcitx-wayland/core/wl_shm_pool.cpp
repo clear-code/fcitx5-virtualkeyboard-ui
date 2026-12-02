@@ -1,7 +1,7 @@
 #include "wl_shm_pool.h"
 #include <cassert>
 #include "wl_buffer.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 WlShmPool::WlShmPool(wl_shm_pool *data)
     : version_(wl_shm_pool_get_version(data)), data_(data) {
     wl_shm_pool_set_user_data(*this, this);
@@ -18,4 +18,4 @@ WlBuffer *WlShmPool::createBuffer(int32_t offset, int32_t width, int32_t height,
                                                   stride, format));
 }
 void WlShmPool::resize(int32_t size) { return wl_shm_pool_resize(*this, size); }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

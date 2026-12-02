@@ -13,7 +13,7 @@
 #include "xcbui.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class XCBWindow : public Window {
 public:
@@ -39,7 +39,7 @@ protected:
     UniqueCPtr<cairo_surface_t, cairo_surface_destroy> surface_;
     UniqueCPtr<cairo_surface_t, cairo_surface_destroy> contentSurface_;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_XCBWINDOW_H_

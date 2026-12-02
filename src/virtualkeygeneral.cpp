@@ -15,7 +15,7 @@
 #include "virtualkeyboardus.h"
 #endif
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 namespace {
 

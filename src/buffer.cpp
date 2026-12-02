@@ -24,7 +24,7 @@
 #include "wl_shm_pool.h"
 #include "wl_surface.h"
 
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 
 #define RETRY_ON_EINTR(...)                                                    \
     do {                                                                       \
@@ -174,4 +174,4 @@ void Buffer::attachToSurface(WlSurface *surface, int scale) {
     surface->commit();
 }
 
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

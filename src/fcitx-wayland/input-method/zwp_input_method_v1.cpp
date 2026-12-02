@@ -1,7 +1,7 @@
 #include "zwp_input_method_v1.h"
 #include <cassert>
 #include "zwp_input_method_context_v1.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct zwp_input_method_v1_listener ZwpInputMethodV1::listener = {
     [](void *data, zwp_input_method_v1 *wldata,
        zwp_input_method_context_v1 *id) {
@@ -34,4 +34,4 @@ ZwpInputMethodV1::ZwpInputMethodV1(zwp_input_method_v1 *data)
 void ZwpInputMethodV1::destructor(zwp_input_method_v1 *data) {
     { return zwp_input_method_v1_destroy(data); }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

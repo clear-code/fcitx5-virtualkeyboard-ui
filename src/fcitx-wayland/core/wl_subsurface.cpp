@@ -1,7 +1,7 @@
 #include "wl_subsurface.h"
 #include <cassert>
 #include "wl_surface.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 WlSubsurface::WlSubsurface(wl_subsurface *data)
     : version_(wl_subsurface_get_version(data)), data_(data) {
     wl_subsurface_set_user_data(*this, this);
@@ -23,4 +23,4 @@ void WlSubsurface::placeBelow(WlSurface *sibling) {
 }
 void WlSubsurface::setSync() { return wl_subsurface_set_sync(*this); }
 void WlSubsurface::setDesync() { return wl_subsurface_set_desync(*this); }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

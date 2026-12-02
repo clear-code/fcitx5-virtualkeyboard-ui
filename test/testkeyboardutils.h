@@ -30,7 +30,7 @@ public:
     void setModeSwitchKey(std::string value) { modeSwitchKey_ = value; }
     void setNormalKey(std::string value) { normalKey_ = value; }
     void setMarkKey(std::string value) { markKey_ = value; }
-    void testLoadKey(std::vector<fcitx::classicui::VirtualKey *> expected,
+    void testLoadKey(std::vector<fcitx::virtualkeyboardui::VirtualKey *> expected,
                      std::string layout_json, size_t offset = 0);
 
     void testLoadInvalidKey(std::string json_body, std::string message);

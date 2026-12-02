@@ -26,7 +26,7 @@
 #include "fcitx-utils/log.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class VirtualKeyboard;
 class VirtualKey : public TrackableObject<VirtualKey> {
@@ -202,7 +202,7 @@ private:
 #endif
 };
 
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 FCITX_DECLARE_LOG_CATEGORY(keyboard);

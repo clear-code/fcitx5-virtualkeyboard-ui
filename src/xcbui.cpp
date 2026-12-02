@@ -14,7 +14,7 @@
 #include "xcbinputwindow.h"
 #include "xcbtraywindow.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 void addEventMaskToWindow(xcb_connection_t *conn, xcb_window_t wid,
                           uint32_t mask) {
@@ -747,4 +747,4 @@ void XCBUI::scheduleUpdateScreen() {
     initScreenEvent_->setNextInterval(100000);
     initScreenEvent_->setOneShot();
 }
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

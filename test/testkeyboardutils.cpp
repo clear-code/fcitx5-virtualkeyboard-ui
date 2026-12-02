@@ -110,7 +110,7 @@ std::string KeyboardTester::generateTemporaryJSON(std::string layout_json) {
 }
 
 void KeyboardTester::testLoadKey(
-    std::vector<fcitx::classicui::VirtualKey *> expected,
+    std::vector<fcitx::virtualkeyboardui::VirtualKey *> expected,
     std::string layout_json, size_t offset) {
     std::stringstream s;
 #if DEBUG
@@ -125,8 +125,8 @@ void KeyboardTester::testLoadKey(
     std::cout << "json: " << json_ << std::endl;
     std::cout << "path: " << std::string(path_) << std::endl;
 #endif
-    fcitx::classicui::KeyboardLayout *loader =
-        new fcitx::classicui::KeyboardLayout(path_);
+    fcitx::virtualkeyboardui::KeyboardLayout *loader =
+        new fcitx::virtualkeyboardui::KeyboardLayout(path_);
     loader->load(offset);
 
 #if DEBUG
@@ -163,12 +163,12 @@ void KeyboardTester::testLoadKey(
         if (normalized != "DummyKey" && normalized != "EmptyKey") {
         } else if (normalized == "NormalKey") {
             const char *expectedLabel =
-                static_cast<fcitx::classicui::NormalKey *>(expected[i])
+                static_cast<fcitx::virtualkeyboardui::NormalKey *>(expected[i])
                     ->label();
-            std::unique_ptr<fcitx::classicui::VirtualKey> virtualKey =
+            std::unique_ptr<fcitx::virtualkeyboardui::VirtualKey> virtualKey =
                 std::move(loader->keys()[i]);
-            fcitx::classicui::NormalKey *normalKey =
-                reinterpret_cast<fcitx::classicui::NormalKey *>(
+            fcitx::virtualkeyboardui::NormalKey *normalKey =
+                reinterpret_cast<fcitx::virtualkeyboardui::NormalKey *>(
                     virtualKey.get());
             const char *actualLabel = normalKey->label();
             // std::cout << "expected label: " << expectedLabel << std::endl;
@@ -194,8 +194,8 @@ void KeyboardTester::testLoadInvalidKey(std::string json_body,
 #if DEBUG
     std::cout << "path: " << std::string(path_) << std::endl;
 #endif
-    fcitx::classicui::KeyboardLayout *loader =
-        new fcitx::classicui::KeyboardLayout(path_);
+    fcitx::virtualkeyboardui::KeyboardLayout *loader =
+        new fcitx::virtualkeyboardui::KeyboardLayout(path_);
     loader->load(0);
 
 #if DEBUG
@@ -227,8 +227,8 @@ void KeyboardTester::testMatchLog(std::string json, std::string expected) {
     jsonPath += json;
 #pragma GCC diagnostic push
 #pragma GCC diagnostic ignored "-Wunused-variable"
-    fcitx::classicui::KeyboardLayout *loader =
-        new fcitx::classicui::KeyboardLayout(jsonPath.c_str());
+    fcitx::virtualkeyboardui::KeyboardLayout *loader =
+        new fcitx::virtualkeyboardui::KeyboardLayout(jsonPath.c_str());
 #pragma GCC diagnostic pop
     std::string log =
         fcitx::stringutils::replaceAll(s.str(), VIRTUALKEYBOARDUI_TEST_DIR, "");
@@ -249,8 +249,8 @@ void KeyboardTester::testMatchLogs(std::string json,
     fcitx::Log::setLogStream(s);
     std::string jsonPath(VIRTUALKEYBOARDUI_TEST_DIR);
     jsonPath += json;
-    fcitx::classicui::KeyboardLayout *loader =
-        new fcitx::classicui::KeyboardLayout(jsonPath.c_str());
+    fcitx::virtualkeyboardui::KeyboardLayout *loader =
+        new fcitx::virtualkeyboardui::KeyboardLayout(jsonPath.c_str());
     loader->load(offset);
 #if DEBUG
     std::cout << "log: " << s.str() << std::endl;

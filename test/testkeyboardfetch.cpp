@@ -21,7 +21,7 @@
 #include <string>
 
 using namespace fcitx;
-using namespace fcitx::classicui;
+using namespace fcitx::virtualkeyboardui;
 namespace stdfs = std::filesystem;
 
 // Constructed before main, so before any StandardPath::global() use. One

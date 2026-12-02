@@ -10,7 +10,7 @@
 #include "wl_output.h"
 #include "wl_surface.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 WaylandWindow::WaylandWindow(WaylandUI *ui) : ui_(ui) {}
 
@@ -37,4 +37,4 @@ void WaylandWindow::createWindow() {
 
 void WaylandWindow::destroyWindow() { surface_.reset(); }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

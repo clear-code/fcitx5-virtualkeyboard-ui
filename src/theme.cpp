@@ -21,7 +21,7 @@
 #include "classicui.h"
 #include "common.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 cairo_status_t readFromFd(void *closure, unsigned char *data,
                           unsigned int length) {
@@ -644,4 +644,4 @@ bool Theme::setIconTheme(const std::string &name) {
     }
     return false;
 }
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

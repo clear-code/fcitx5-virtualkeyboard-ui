@@ -15,7 +15,7 @@
 #include "fcitx-utils/rect.h"
 #include "fcitx/icontheme.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 enum class Gravity {
     TopLeft,
     TopCenter,
@@ -267,6 +267,6 @@ inline void shrink(Rect &rect, const MarginConfig &margin) {
     rect.setSize(newWidth, newHeight);
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui
 
 #endif // _FCITX_UI_CLASSIC_THEME_H_

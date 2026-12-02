@@ -11,7 +11,7 @@
 #include "xcbwindow.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 
 class XCBInputWindow : public XCBWindow, protected InputWindow {
 public:
@@ -30,7 +30,7 @@ private:
     xcb_atom_t atomBlur_;
     int dpi_ = -1;
 };
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif // _FCITX_UI_CLASSIC_XCBINPUTWINDOW_H_

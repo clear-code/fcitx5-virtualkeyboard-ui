@@ -14,7 +14,7 @@
 #include "wl_callback.h"
 
 namespace fcitx {
-namespace classicui {
+namespace virtualkeyboardui {
 WaylandEGLWindow::WaylandEGLWindow(WaylandUI *ui)
     : WaylandWindow(ui), window_(nullptr), cairoSurface_(nullptr) {}
 
@@ -84,7 +84,7 @@ void WaylandEGLWindow::hide() {
     surface_->attach(nullptr, 0, 0);
     surface_->commit();
 }
-} // namespace classicui
+} // namespace virtualkeyboardui
 } // namespace fcitx
 
 #endif

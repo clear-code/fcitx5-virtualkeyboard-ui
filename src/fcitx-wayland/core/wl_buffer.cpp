@@ -1,6 +1,6 @@
 #include "wl_buffer.h"
 #include <cassert>
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_buffer_listener WlBuffer::listener = {
     [](void *data, wl_buffer *wldata) {
         auto *obj = static_cast<WlBuffer *>(data);
@@ -19,4 +19,4 @@ void WlBuffer::destructor(wl_buffer *data) {
         return wl_buffer_destroy(data);
     }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

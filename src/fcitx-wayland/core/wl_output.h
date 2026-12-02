@@ -3,7 +3,7 @@
 #include <memory>
 #include <wayland-client.h>
 #include "fcitx-utils/signals.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 class WlOutput final {
 public:
     static constexpr const char *interface = "wl_output";
@@ -39,5 +39,5 @@ private:
 static inline wl_output *rawPointer(WlOutput *p) {
     return p ? static_cast<wl_output *>(*p) : nullptr;
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland
 #endif

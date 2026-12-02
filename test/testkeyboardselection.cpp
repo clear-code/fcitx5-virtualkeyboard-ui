@@ -15,7 +15,7 @@
 using fcitx::InputMethodGroupItem;
 using fcitx::RawConfig;
 using fcitx::StandardPath;
-using namespace fcitx::classicui;
+using namespace fcitx::virtualkeyboardui;
 namespace fs = std::filesystem;
 
 namespace {

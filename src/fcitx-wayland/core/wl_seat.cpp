@@ -3,7 +3,7 @@
 #include "wl_keyboard.h"
 #include "wl_pointer.h"
 #include "wl_touch.h"
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_seat_listener WlSeat::listener = {
     [](void *data, wl_seat *wldata, uint32_t capabilities) {
         auto *obj = static_cast<WlSeat *>(data);
@@ -36,4 +36,4 @@ WlKeyboard *WlSeat::getKeyboard() {
     return new WlKeyboard(wl_seat_get_keyboard(*this));
 }
 WlTouch *WlSeat::getTouch() { return new WlTouch(wl_seat_get_touch(*this)); }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

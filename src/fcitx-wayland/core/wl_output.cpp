@@ -1,6 +1,6 @@
 #include "wl_output.h"
 #include <cassert>
-namespace fcitx::wayland {
+namespace fcitx::virtualkeyboardui::wayland {
 const struct wl_output_listener WlOutput::listener = {
     [](void *data, wl_output *wldata, int32_t x, int32_t y,
        int32_t physicalWidth, int32_t physicalHeight, int32_t subpixel,
@@ -42,4 +42,4 @@ void WlOutput::destructor(wl_output *data) {
         return wl_output_destroy(data);
     }
 }
-} // namespace fcitx::wayland
+} // namespace fcitx::virtualkeyboardui::wayland

@@ -11,7 +11,7 @@
 #include <xcb/xcb_icccm.h>
 #include "fcitx-utils/rect.h"
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 
 XCBInputWindow::XCBInputWindow(XCBUI *ui)
     : XCBWindow(ui), InputWindow(ui->parent()),
@@ -206,4 +206,4 @@ void XCBInputWindow::repaint() {
     }
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui

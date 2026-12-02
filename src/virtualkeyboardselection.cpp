@@ -16,7 +16,7 @@
 #include <sys/stat.h>
 #include <unistd.h>
 
-namespace fcitx::classicui {
+namespace fcitx::virtualkeyboardui {
 namespace {
 
 constexpr const char *configName = "virtualkeyboardui/layouts.conf";
@@ -463,4 +463,4 @@ KeyboardSelectionEvaluation evaluateCurrentKeyboardSelection(
                                      current, KeyboardSelectionFactories(), check);
 }
 
-} // namespace fcitx::classicui
+} // namespace fcitx::virtualkeyboardui
