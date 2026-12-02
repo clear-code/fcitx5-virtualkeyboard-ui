@@ -47,6 +47,14 @@ $ cmake --build build
 $ cmake --install build
 ```
 
+On Linux, the final UI module exports only `fcitx_addon_factory_instance`.
+A linker supporting the export allowlist (an anonymous version script) is
+required and checked by a configure-time link test; no target executable is
+run, including when cross-compiling. This preventive export minimization is
+not applied on non-Linux platforms. Public APIs, registration strings and
+protocol wire names are unchanged. Loading the module and running the UI
+after this change have not yet been verified.
+
 ## Verified range
 
 This integration candidate branch (based on `master`, not yet merged into it)

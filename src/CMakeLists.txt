@@ -45,6 +45,10 @@ add_library(virtualkeyboardui MODULE
     virtualkeyboardhangul.cpp virtualkeyboardchewing.cpp virtualkeyboardus.cpp ${VIRTUALKEYBOARDUI_WAYLAND_SRCS}
     )
 
+include("${CMAKE_CURRENT_SOURCE_DIR}/../cmake/VirtualKeyboardUIExports.cmake")
+virtualkeyboardui_limit_exports(virtualkeyboardui
+    "${CMAKE_CURRENT_SOURCE_DIR}/virtualkeyboardui.exports.map")
+
 if (CAIRO_EGL_FOUND)
 set(CAIRO_EGL_LIBRARY PkgConfig::CairoEGL Wayland::Egl EGL::EGL)
 else()
