@@ -11,13 +11,18 @@
 - **経路 A — 言語別キーボード。** `virtualkeyboardui-us.json`、
   `-ru.json`、`-ko.json`、`-zh_CN.json`、`-zh_TW.json`、`-ja.json`
   は言語別キーボード（Pinyin・Chewing・Anthy などの言語固有キークラス）
-  を記述する。`virtualkeyboardui-us.json` は接続済みで、
-  `ENABLE_CUSTOM_LAYOUT=ON` のとき US キーボードがこれを自動的に
-  探し、項目が存在しない・利用できない場合は組み込み US 配列へ
-  フォールバックする。他の言語別 JSON は未接続で、それらの
-  キーボードは依然 C++ 組み込みである。**US 接続後の実動作は
-  未確認**。一般ローダで読めることは、言語別コードで正常に動作
-  することの保証ではない。
+  を記述する。`ENABLE_CUSTOM_LAYOUT=ON` のとき、US（`us.json`）、
+  Russian（`ru.json`）、Korean（`ko.json`）、Pinyin（`zh_CN.json`）、
+  Chewing（`zh_TW.json`）、Anthy（`ja.json`）の標準 JSON 経路が接続される。
+  ファイルの取得・解析に失敗するか、選択 layer の厳密検証に失敗した場合、
+  該当状態は組み込み配列へフォールバックする。実動確認済みなのは Custom
+  OFF の組み込み経路、Custom ON の標準 US・Anthy JSON、および Custom ON で
+  明示選択した US `.ext.json`。対象は以前の候補版、Fcitx5 5.1.6/5.1.24、
+  PC・Xvfb・Weston 13・仮想マウスであり、6 言語すべての実 IM による実動成功を
+  示すものではない。試験時は X11 OFF／Wayland ON。RU/KO/Pinyin/Chewing の
+  実 IM、RZ/G2L 等の実機、実タッチ・実マウス・物理キーは未確認である。現在の
+  候補自体は build・実ロードしていない。一般ローダで
+  読めることは、言語別コードで正常に動作することの保証ではない。
 - **経路 B — カスタムキーボード。** `virtualkeyboardui-us.ext.json`、
   `-ru.ext.json`、`-ko.ext.json` は CustomKeyboard 配列である。
   `layouts.conf`（下記）で明示的に選択され、汎用キークラスと
@@ -214,13 +219,14 @@ mode の要素には `conditions`（名前から整数へのオブジェクト�
 - 付録はカスタム配列を `virtualkeyboardui.conf` で設定し、`Layout=` が
   ないときのフォールバックとして言語別 JSON を扱う。現行コードは
   `<PkgData>/virtualkeyboardui/layouts.conf` をカスタム配列用に読み、
-  この設定経由で言語別 JSON は使わない。言語別 JSON のうち自動的に
-  使われるのは US 標準 JSON だけで、経路 A の説明を参照。
+  この設定経由で言語別 JSON は使わない。標準言語 JSON の選択は、上記の
+  経路 A を参照。
 
 ## 実装とテスト
 
 ローダ・Custom 検証・配列選択の実装は `../virtualkeyboardlayout.cpp` と
 `../virtualkeyboardselection.cpp`。install するデータファイル、上記の検証
 規則、MarkKey のディスパッチ（headless）は `test/testkeyboarddata.cpp` が
-確認し、選択と接続は他のキーボードテストがカバーする。ビルドオプションは
+確認するが、これらは実 IM による実動試験ではない。選択と接続は他の
+キーボードテストがカバーする。ビルドオプションは
 リポジトリトップの README を参照。

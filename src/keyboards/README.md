@@ -12,16 +12,22 @@ specifications.
 - **Path A — language-specific keyboards.** `virtualkeyboardui-us.json`,
   `-ru.json`, `-ko.json`, `-zh_CN.json`, `-zh_TW.json`, `-ja.json`
   describe language keyboards (Pinyin, Chewing, Anthy and other
-  language-specific key classes). `virtualkeyboardui-us.json` is now
-  connected: with `ENABLE_CUSTOM_LAYOUT=ON` the US keyboard looks it up
-  automatically and falls back to the built-in US arrays when that
-  entry is missing or unusable. The other language files are not
-  connected: those keyboards are still built in C++. **The runtime
-  behaviour of the US connection is unverified.** Being loadable by the
-  general loader does not guarantee correct language-specific behaviour.
+  language-specific key classes). With `ENABLE_CUSTOM_LAYOUT=ON`, the
+  standard JSON path is connected for US (`us.json`), Russian (`ru.json`),
+  Korean (`ko.json`), Pinyin (`zh_CN.json`), Chewing (`zh_TW.json`) and
+  Anthy (`ja.json`). If a file cannot be obtained or parsed, or its selected
+  layer fails strict validation, that keyboard state falls back to its
+  built-in arrays. Runtime checks covered the built-in path with Custom OFF,
+  standard US and Anthy JSON with Custom ON, and an explicitly selected US
+  `.ext.json` with Custom ON. They used earlier candidate builds, Fcitx5
+  5.1.6/5.1.24, PC, Xvfb, Weston 13 and a virtual mouse; they do not verify
+  real-IM runtime success for all six language JSON files. The current
+  candidate itself has not been built or runtime-loaded. Being loadable by
+  the general loader does not guarantee correct language-specific behaviour.
 - **Path B — custom keyboards.** `virtualkeyboardui-us.ext.json`,
   `-ru.ext.json`, `-ko.ext.json` are CustomKeyboard layouts. They
-  are selected explicitly through `layouts.conf` (see below) and use
+  are selected explicitly through `layouts.conf` (see below), independently
+  of Path A, and use
   only general key classes plus `CustomModeSwitchKey`, validated by the
   Custom metadata checks. The `.ext.json` files are NOT usable through
   path A.
@@ -231,14 +237,15 @@ this file, this file is current:
   and treat the language JSON files as a fallback when `Layout=` is
   missing. The current code reads
   `<PkgData>/virtualkeyboardui/layouts.conf` for custom layouts and
-  does not use the language JSON files through that config; only the
-  US standard JSON is used automatically, as described under path A.
+  does not use the language JSON files through that config; standard
+  language JSON selection is the separate Path A described above.
 
 ## Implementation and tests
 
 The loader, the Custom validation and the layout selection live in
 `../virtualkeyboardlayout.cpp` and `../virtualkeyboardselection.cpp`.
 `test/testkeyboarddata.cpp` checks the installed data files, the
-validation rules above and the MarkKey dispatch headlessly; the other
-keyboard tests cover selection and connection. Build options are
+validation rules above and the MarkKey dispatch headlessly; these tests
+are not real-IM runtime checks. The other keyboard tests cover selection
+and connection. Build options are
 described in the repository README.
