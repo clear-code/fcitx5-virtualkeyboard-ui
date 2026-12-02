@@ -19,6 +19,33 @@ namespace fcitx::virtualkeyboardui {
 
 namespace {
 
+bool isSymbolOnlyTextKey(const Key &key) {
+    if (key.code() != 0 ||
+        (key.states() != KeyStates() &&
+         key.states() != KeyStates(KeyState::Shift))) {
+        return false;
+    }
+    const uint32_t scalar = Key::keySymToUnicode(key.sym());
+    return scalar && utf8::UCS4IsValid(scalar) && scalar >= 0x20 &&
+           scalar != 0x7f && !(scalar >= 0x80 && scalar <= 0x9f);
+}
+
+void sendSymbolOnlyTextKey(InputContext *inputContext, const Key &key,
+                           const char *text, bool isRelease) {
+    // Semantic text keys have no physical code to re-derive through custom
+    // XKB. This dedicated event deliberately skips ordinary KeyEvent filters;
+    // it is not the Full/toKeyEvent path used by NormalKey.
+    VirtualKeyboardEvent event(inputContext, isRelease, 0);
+    event.setKey(key);
+    if (!isRelease) {
+        event.setText(text);
+    }
+    // The engine's standard fallback may commit text while returning false.
+    // Never add a UI-side commit/forward based on this return value (nor when
+    // there is no engine). V4 engines own their dedicated-event semantics.
+    inputContext->virtualKeyboardEvent(event);
+}
+
 /// Text to commit for a key whose only modifier state is Shift. This is a
 /// Shift-only fallback written with reference to the core's
 /// WaylandIMServerBase::mayCommitAsText() (waylandimserverbase.cpp); the
@@ -102,6 +129,9 @@ const char* MarkKey::label(VirtualKeyboard *) const {
 }
 
 void MarkKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) {
+    if (!inputContext || !inputContext->hasFocus()) {
+        return;
+    }
     FCITX_KEYBOARD() << "MarkKey pushed: " << label(keyboard);
 
     if (sendKeyEventFirst()) {
@@ -109,14 +139,21 @@ void MarkKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, bool 
             keyboard->sendShiftModifierToIM(inputContext, false);
         }
 
-        auto event = KeyEvent(inputContext, convert(withShift_), isRelease);
-        const auto hasProcessedInIME = inputContext->keyEvent(event);
+        const auto key = convert(withShift_);
+        const bool symbolOnlyText = isSymbolOnlyTextKey(key);
+        bool hasProcessedInIME = false;
+        if (symbolOnlyText) {
+            sendSymbolOnlyTextKey(inputContext, key, label(keyboard), isRelease);
+        } else {
+            auto event = KeyEvent(inputContext, key, isRelease);
+            hasProcessedInIME = inputContext->keyEvent(event);
+        }
 
         if (withShift_) {
             keyboard->sendShiftModifierToIM(inputContext, true);
         }
 
-        if (hasProcessedInIME) return;
+        if (symbolOnlyText || hasProcessedInIME) return;
     }
 
     if (isRelease) {
@@ -131,9 +168,17 @@ const char* NumberKey::label(VirtualKeyboard *) const {
 }
 
 void NumberKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) {
+    if (!inputContext || !inputContext->hasFocus()) {
+        return;
+    }
     FCITX_KEYBOARD() << "NumberKey pushed: " << label(keyboard);
 
-    auto event = fcitx::KeyEvent(inputContext, convert(false), isRelease);
+    const auto key = convert(false);
+    if (isSymbolOnlyTextKey(key)) {
+        sendSymbolOnlyTextKey(inputContext, key, label(keyboard), isRelease);
+        return;
+    }
+    auto event = fcitx::KeyEvent(inputContext, key, isRelease);
     const auto hasProcessedInIME = inputContext->keyEvent(event);
     if (hasProcessedInIME || isRelease) return;
 

@@ -31,13 +31,12 @@
  * AnthyKanaNumPadKey; the hankaku Kana page (the Romaji page, as the
  * built-in arrays draw it); the allowed-class set and per-layer fallback and
  * recovery; one lookup and one in-memory snapshot per keyboard object; the
- * destruction order of keys and their JSON owner; and the four conditions
- * under which the comma key reaches the application, is consumed or is
- * filtered by Core's customXkbState() re-derivation.
+ * destruction order of keys and their JSON owner; and four comma conditions
+ * covering consumption and the dedicated symbol-only delivery that avoids
+ * ordinary KeyEvent customXkbState() re-derivation.
  *
- * The last group is a Core behaviour, not an Anthy one: it is asserted here
- * because the half-width comma dispatch of the connected keyboard depends on
- * it. The real fcitx5-anthy add-on's own state machine (Romaji conversion,
+ * The last group asserts the dedicated-event contract, not an Anthy engine
+ * behaviour. The real fcitx5-anthy add-on's own state machine (Romaji conversion,
  * candidate selection) is only reproduced through the input panel and the
  * IM key-event answer, so nothing here confirms the real Anthy add-on
  * behaviour on a device.
@@ -1103,13 +1102,9 @@ void checkRealTypingMethodClick(Fixture &fx) {
 }
 
 // ---------------------------------------------------------------------------
-// 9. The comma key of the connected keyboard, in the four conditions that
-// decide what the application sees. Core's ReservedFirst watcher re-derives
-// the raw key from its keycode whenever the current IM's layout differs from
-// the group's default layout (Instance::InputState::customXkbState()); a
-// virtual key has keycode 0, so the re-derived keysym is None and the
-// ReservedLast watcher filters the event. Without that re-derivation the
-// keysym reaches the IM unchanged.
+// 9. The connected comma key now uses a dedicated VirtualKeyboardEvent:
+// symbol-only text deliberately skips ordinary KeyEvent XKB re-derivation
+// and pre/post filters. The standard engine fallback commits the label once.
 //
 // A. zenkaku, current IM anthy (no layout) -> no re-derivation, IM does not
 //    consume -> the press commits the zenkaku mark.
@@ -1117,9 +1112,8 @@ void checkRealTypingMethodClick(Fixture &fx) {
 // C. hankaku, current IM keyboard-us with the group's default layout "us"
 //    (the same layout) -> no re-derivation, IM does not consume -> the press
 //    commits the hankaku mark.
-// D. hankaku, current IM keyboard-us with the group's default layout "ja"
-//    (a different layout) -> re-derived to None and filtered -> no commit,
-//    nothing forwarded.
+// D. hankaku, current IM keyboard-us with the group's default layout "jp"
+//    (a different layout) -> dedicated symbol survives, one fallback commit.
 // ---------------------------------------------------------------------------
 void checkCommaDispatchConditions(Fixture &fx) {
     const std::string source = jaPath();
@@ -1185,19 +1179,17 @@ void checkCommaDispatchConditions(Fixture &fx) {
     FCITX_ASSERT(fx.forwards().empty());
     clickKey(fx, *vk, comma, true);
 
-    // D. Hankaku with a different default layout: the raw key is re-derived
-    // from keycode 0, so the IM sees the None keysym and Core filters the
-    // event. Nothing reaches the application and nothing is committed.
-    fx.setDefaultLayout("ja");
+    // D. Intentional contract change: dedicated symbol, not physical code0.
+    fx.setDefaultLayout("jp");
     fx.clearCommits();
     engine->clearObservations();
     clickKey(fx, *vk, comma, false);
     FCITX_ASSERT(engine->received.size() == 1);
-    FCITX_ASSERT(engine->received[0].sym == 0);
-    FCITX_ASSERT(fx.commits().empty());
+    FCITX_ASSERT(engine->received[0].sym == commaSym);
+    FCITX_ASSERT(fx.commits() == std::vector<std::string>{","});
     FCITX_ASSERT(fx.forwards().empty());
     clickKey(fx, *vk, comma, true);
-    FCITX_ASSERT(fx.commits().empty());
+    FCITX_ASSERT(fx.commits() == std::vector<std::string>{","});
     FCITX_ASSERT(fx.forwards().empty());
     ++cases;
 }

@@ -17,7 +17,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardpinyin
     testkeyboardchewing
     testkeyboardanthy
-    testkeyboardanthydata)
+    testkeyboardanthydata
+    testkeyboardsymboldelivery)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -93,3 +94,4 @@ set_tests_properties(testkeyboardanthydata PROPERTIES TIMEOUT 30)
 # The Anthy connection test fetches and adopts all six real ja layers and
 # forks with alarm(5) for its bounded case.
 set_tests_properties(testkeyboardanthy PROPERTIES TIMEOUT 30)
+set_tests_properties(testkeyboardsymboldelivery PROPERTIES TIMEOUT 30)

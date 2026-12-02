@@ -262,6 +262,14 @@ public:
                 keyEvents_.push_back({keyEvent.isRelease(), key.code(),
                                       key.sym()});
             });
+        virtualWatcher_ = instance->watchEvent(
+            EventType::InputContextVirtualKeyboardEvent, EventWatcherPhase::PreInputMethod,
+            [this](Event &event) {
+                const auto converted = static_cast<VirtualKeyboardEvent &>(event).toKeyEvent();
+                FCITX_ASSERT(converted);
+                const auto key = converted->rawKey();
+                virtualEvents_.push_back({converted->isRelease(), key.code(), key.sym()});
+            });
     }
     ~Fixture() { context->focusOut(); }
 
@@ -300,9 +308,10 @@ public:
     }
     VirtualKeyboard *labelKeyboard() { return labelVk_.get(); }
     TestEngine *engine() { return factory.engine(); }
-    void clearKeyEvents() { keyEvents_.clear(); }
+    void clearKeyEvents() { keyEvents_.clear(); virtualEvents_.clear(); }
     void clearCommits() { context->commits.clear(); }
     const std::vector<KeyEventRecord> &keyEvents() const { return keyEvents_; }
+    const std::vector<KeyEventRecord> &virtualEvents() const { return virtualEvents_; }
 
     KeyboardTestEnvironment environment; // Outlives Core and its path cache.
     TestFactory factory;
@@ -314,7 +323,9 @@ public:
 
 private:
     std::unique_ptr<HandlerTableEntry<EventHandler>> keyWatcher_;
+    std::unique_ptr<HandlerTableEntry<EventHandler>> virtualWatcher_;
     std::vector<KeyEventRecord> keyEvents_;
+    std::vector<KeyEventRecord> virtualEvents_;
 };
 
 std::string readSourceFile(const std::string &path) {
@@ -501,7 +512,10 @@ void checkRealDataAdoption(Fixture &fx) {
     FCITX_ASSERT(vk->click(fx.context.get(), 10, 10, false));
     FCITX_ASSERT(vk->click(fx.context.get(), 10, 10, true));
     const Key one("1");
-    FCITX_ASSERT((fx.keyEvents() == std::vector<KeyEventRecord>{
+    // code0 NumberKey now deliberately bypasses ordinary KeyEvent watchers;
+    // keep both the dedicated-event shape and the engine's receive/accept checks.
+    FCITX_ASSERT(fx.keyEvents().empty());
+    FCITX_ASSERT((fx.virtualEvents() == std::vector<KeyEventRecord>{
                      {false, 0, one.sym()}, {true, 0, one.sym()}}));
     FCITX_ASSERT((fx.engine()->receivedSyms ==
                   std::vector<KeySym>{one.sym(), one.sym()}));
@@ -697,12 +711,14 @@ void checkLowercaseKeynameMarkKeysLabelOnly(Fixture &fx) {
             fx.engine()->clearObservations();
             FCITX_ASSERT(vk->click(fx.context.get(), 10, 10, false));
             FCITX_ASSERT(fx.keyEvents().empty()); // no key event at all
+            FCITX_ASSERT(fx.virtualEvents().empty());
             FCITX_ASSERT(fx.engine()->receivedSyms.empty());
             FCITX_ASSERT(fx.engine()->acceptedSyms.empty());
             FCITX_ASSERT((fx.context->commits ==
                           std::vector<std::string>{label}));
             FCITX_ASSERT(vk->click(fx.context.get(), 10, 10, true));
             FCITX_ASSERT(fx.keyEvents().empty());
+            FCITX_ASSERT(fx.virtualEvents().empty());
             FCITX_ASSERT(fx.engine()->receivedSyms.empty());
             FCITX_ASSERT((fx.context->commits ==
                           std::vector<std::string>{label}));
@@ -723,7 +739,8 @@ void checkLowercaseKeynameMarkKeysLabelOnly(Fixture &fx) {
         fx.engine()->clearObservations();
         FCITX_ASSERT(vk->click(fx.context.get(), 10, 10, false));
         const Key minus("minus");
-        FCITX_ASSERT((fx.keyEvents() == std::vector<KeyEventRecord>{
+        FCITX_ASSERT(fx.keyEvents().empty());
+        FCITX_ASSERT((fx.virtualEvents() == std::vector<KeyEventRecord>{
                          {false, 0, minus.sym()}}));
         FCITX_ASSERT((fx.engine()->receivedSyms ==
                       std::vector<KeySym>{minus.sym()}));

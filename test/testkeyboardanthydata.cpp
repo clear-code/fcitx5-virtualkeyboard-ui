@@ -647,7 +647,8 @@ void checkCommaKey(Fixture &fx) {
     FCITX_ASSERT(engine->received.size() == 1);
     FCITX_ASSERT(engine->received[0].code == 0);
     FCITX_ASSERT(engine->received[0].sym == commaSym);
-    FCITX_ASSERT(engine->received[0].states == KeyStates());
+    // Standard VirtualKeyboardEvent conversion marks the IM-facing key Virtual.
+    FCITX_ASSERT(engine->received[0].states == KeyStates(KeyState::Virtual));
     FCITX_ASSERT(engine->accepted.empty());
     FCITX_ASSERT(fx.commits() == std::vector<std::string>{"\u3001"});
     // Release: no second commit. Every press is paired with its release here,
@@ -677,7 +678,7 @@ void checkCommaKey(Fixture &fx) {
     engine->clearObservations();
     clickKey(fx, *builtinVk, builtinComma, false);
     FCITX_ASSERT(engine->withoutShiftModifier() ==
-                 std::vector<ReceivedKey>{{false, 0, commaSym, KeyStates()}});
+                 std::vector<ReceivedKey>{{false, 0, commaSym, KeyStates(KeyState::Virtual)}});
     FCITX_ASSERT(fx.commits() == std::vector<std::string>{"\u3001"});
     clickKey(fx, *builtinVk, builtinComma, true);
 
@@ -694,22 +695,14 @@ void checkCommaKey(Fixture &fx) {
     fx.clearCommits();
     engine->clearObservations();
     clickKey(fx, *vk, comma, false);
-    // The key event still reaches the IM. What the IM then sees is not the
-    // keysym the key built: with the current IM keyboard-us and the group's
-    // default layout ja, the core's ReservedFirst watcher re-derives the
-    // keysym from the raw code through its own XKB state (instance.cpp
-    // customXkbState), and this key carries code 0, so the keysym becomes
-    // None; the ReservedLast watcher then filters the event because the
-    // original keysym produces text and the translated one does not, so
-    // MarkKey::click() sees the key as processed and never commits. This is
-    // core behaviour of this group configuration, not of the corrected data,
-    // and it disappears when the group's default layout is the keyboard
-    // IM's own layout, so it is reported here and not asserted.
+    // Dedicated semantic text delivery intentionally avoids ordinary KeyEvent
+    // XKB re-derivation even when keyboard-us differs from default layout ja.
+    // The separate delivery test also covers the runtime configuration jp.
     FCITX_ASSERT(engine->received.size() == 1);
-    std::cout << "  OBSERVATION (not asserted) hankaku dispatch through "
-                 "keyboard-us: " << describe(engine->received)
-              << " commits=" << fx.commits().size()
-              << " forwards=" << fx.context->forwards.size() << std::endl;
+    FCITX_ASSERT(engine->received[0].sym == commaSym);
+    FCITX_ASSERT(engine->received[0].states == KeyStates(KeyState::Virtual));
+    FCITX_ASSERT(fx.commits() == std::vector<std::string>{","});
+    FCITX_ASSERT(fx.context->forwards.empty());
     clickKey(fx, *vk, comma, true);
     clickKey(fx, *vk, toggle, false);
     clickKey(fx, *vk, toggle, true);
@@ -791,7 +784,7 @@ void checkMarkKeys(Fixture &fx) {
             FCITX_ASSERT(engine->received.size() == 1);
             FCITX_ASSERT(engine->received[0].code == 0);
             FCITX_ASSERT(engine->received[0].sym == expectedSym);
-            FCITX_ASSERT(engine->received[0].states == KeyStates());
+            FCITX_ASSERT(engine->received[0].states == KeyStates(KeyState::Virtual));
             FCITX_ASSERT(engine->accepted.empty());
             FCITX_ASSERT(fx.commits() ==
                          std::vector<std::string>{item.zenkaku});
