@@ -10,9 +10,16 @@
 #include "virtualkeyboard.h"
 #include "virtualkeyboardi18n.h"
 #include "virtualkeygeneral.h"
+#if USE_CUSTOM_LAYOUT
+#include <memory>
+#endif
 
 namespace fcitx {
 namespace classicui {
+
+#if USE_CUSTOM_LAYOUT
+class KeyboardLayout;
+#endif
 
 enum class AnthyKeyboardMode {
     Text,
@@ -48,6 +55,13 @@ static const std::string anthyGetTextDomainName = "fcitx5-anthy";
 class AnthyKeyboard : public I18nKeyboard {
 public:
     AnthyKeyboard();
+#if USE_CUSTOM_LAYOUT
+    // Defined in the .cpp: with loader_ only forward declared, the implicit
+    // special members cannot be generated in other translation units. The
+    // constructor itself is the one of the built-in configuration too: its
+    // translated-name initialization is not replaced.
+    ~AnthyKeyboard() override;
+#endif
     KeyboardType type() const override { return KeyboardType::Anthy; };
     const char *label() const override { return "JP"; }
     const std::string languageCode() const override { return "ja"; }
@@ -79,6 +93,18 @@ private:
     void setTextRomajiKeys();
     void setMarkKeys();
     void setTextJisKanaKeys();
+#if USE_CUSTOM_LAYOUT
+    // The standard ja layout JSON is resolved and parsed once per keyboard
+    // object, on the first updateKeys(). Every state switch reuses that
+    // in-memory snapshot; a failed lookup or layer is never retried, and
+    // every failure keeps the built-in arrays below. The JSON has six
+    // layers: the three pages the built-in arrays draw, each split into a
+    // NumpadMode::Number and a NumpadMode::Setting layer.
+    bool ensureLayoutSnapshot();
+    bool loadLayerKeys(size_t layer);
+    std::unique_ptr<KeyboardLayout> loader_;
+    bool layoutAttempted_ = false;
+#endif
     void syncTypingMethod(VirtualKeyboard *keyboard);
     void syncInputMode(VirtualKeyboard *keyboard);
     AnthyKeyboardMode mode_ = AnthyKeyboardMode::Text;

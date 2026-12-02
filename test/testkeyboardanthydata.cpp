@@ -3,19 +3,18 @@
  *
  * The bundled ja.json data observed through a real AnthyKeyboard owner.
  *
- * AnthyKeyboard is the one language keyboard that does NOT load a layout JSON
- * by itself yet: it has no loader_ member, no fetchLanguageLayout() call and
- * no layer-to-mode mapping (that connection is deliberately still out of this
- * branch, unlike ChewingKeyboard). What is defined and checked elsewhere is
- * only that every ja layer loads strictly under the Anthy metadata policy
- * (testkeyboardlanguagekeys.cpp). This test takes those generated keys one
- * layer at a time and installs them into the key list of a VirtualKeyboard
- * whose I18nKeyboard really is an AnthyKeyboard: the keyboard is selected
- * through the "anthy" IM of the current group, which also requires the
- * "keyboard-us" entry AnthyKeyboard::otherNecessaryImeList() asks for. Only
- * label() and click() can be observed against that owner, because they read
- * its zenkaku/hankaku state, the keyboard's shift state and the candidate
- * selection state.
+ * The connection of AnthyKeyboard to the standard ja.json (its loader_ member,
+ * its fetch and its six-layer state mapping) is covered by
+ * testkeyboardanthy.cpp, not here. This file observes the generated data only:
+ * every ja layer is built through the strict loader under the Anthy metadata
+ * policy (whose preconditions are also checked in
+ * testkeyboardlanguagekeys.cpp), one layer at a time, and installed into the
+ * key list of a VirtualKeyboard whose I18nKeyboard really is an AnthyKeyboard:
+ * the keyboard is selected through the "anthy" IM of the current group, which
+ * also requires the "keyboard-us" entry AnthyKeyboard::otherNecessaryImeList()
+ * asks for. Only label() and click() can be observed against that owner,
+ * because they read its zenkaku/hankaku state, the keyboard's shift state and
+ * the candidate selection state.
  *
  * What is verified here is the behaviour of the corrected data, not the
  * loader's constructor preconditions:

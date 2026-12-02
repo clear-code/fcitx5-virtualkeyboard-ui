@@ -6,8 +6,83 @@
  */
 #include "virtualkeyboardanthy.h"
 #include "fcitx-utils/i18n.h"
+#if USE_CUSTOM_LAYOUT
+#include <set>
+#include "virtualkeyboardlayout.h"
+#endif
 
 namespace fcitx::classicui {
+
+#if USE_CUSTOM_LAYOUT
+namespace {
+
+/// The classes the standard Anthy keyboard can wire: the general keys the
+/// bundled ja.json and the built-in Text-Romaji, Mark and JIS-kana arrays
+/// use, plus the eight Anthy-specific classes. The general ModeSwitchKey is
+/// not in the set: its switchState() and currentIndex() only wire the ru,
+/// us and ko keyboards, and the Anthy metadata policy has no ModeSwitchKey
+/// metadata block to build one from, so loadLayerStrict() rejects that
+/// combination before generating anything. Language-specific classes of the
+/// other keyboards (Pinyin*, Chewing*) need another I18nKeyboard subtype
+/// and CustomModeSwitchKey needs CustomKeyboard's own state, so they stay
+/// out. The plain NumberKey and MarkKey are not forbidden: the built-in
+/// JIS-kana array wires MarkKey for its 、/。/. keys and a plain NumberKey
+/// only sends a number key event. Case variants, unknown classes and bad
+/// key arguments are rejected by the strict loader, and the layer falls
+/// back to the built-in array.
+const std::set<std::string> anthyAllowedKeyClasses = {
+    "NormalKey",    "NumberKey",         "MarkKey",
+    "BackSpaceKey", "SpaceKey",          "EnterKey",
+    "DummyKey",     "EmptyKey",          "ShiftToggleKey",
+    "LanguageSwitchKey", "UpKey",        "DownKey",
+    "LeftKey",      "RightKey",          "ZenkakuHankakuKey",
+    "AnthyInputModeSwitchKey",  "AnthyTypingMethodSwitchKey",
+    "AnthyModeSwitchKey",       "AnthyNumpadModeSwitchKey",
+    "AnthyKanaKey",             "AnthyKanaNumPadKey",
+    "AnthyMarkKey",
+};
+
+/// The six ja.json layers, named after the built-in array and the numpad
+/// state they carry: the JSON splits by numpad mode what the built-in
+/// arrays branch on internally.
+constexpr size_t anthyLayerRomajiTextNumber = 0;
+constexpr size_t anthyLayerRomajiTextSetting = 1;
+constexpr size_t anthyLayerMarkNumber = 2;
+constexpr size_t anthyLayerMarkSetting = 3;
+constexpr size_t anthyLayerKanaTextNumber = 4;
+constexpr size_t anthyLayerKanaTextSetting = 5;
+
+/// The layer of a keyboard state, the same decision the built-in dispatch
+/// in updateKeys() makes: the Mark page in Mark mode, the JIS-kana page in
+/// Text mode with Kana typing and zenkaku on, and the Romaji page
+/// otherwise (Kana typing with hankaku on draws the Romaji page in the
+/// built-in arrays too). The numpad mode picks the Number or the Setting
+/// layer; the enum values are never added to a layer number.
+/// AnthyInputMode (hiragana, katakana, half-width katakana) selects no
+/// layer: it changes the IM state and some key labels only, exactly as in
+/// the built-in arrays.
+size_t anthyLayerFor(AnthyKeyboardMode mode,
+                     AnthyTypingMethod typingMethod,
+                     bool isZenkakuOn,
+                     AnthyNumpadMode numpadMode) {
+    const bool numberPad = numpadMode == AnthyNumpadMode::Number;
+    if (mode == AnthyKeyboardMode::Mark) {
+        return numberPad ? anthyLayerMarkNumber : anthyLayerMarkSetting;
+    }
+    if (typingMethod == AnthyTypingMethod::Kana && isZenkakuOn) {
+        return numberPad ? anthyLayerKanaTextNumber : anthyLayerKanaTextSetting;
+    }
+    return numberPad ? anthyLayerRomajiTextNumber : anthyLayerRomajiTextSetting;
+}
+
+/// The bundled standard ja layout file, relative to a PkgData directory.
+/// Fetching, parsing and validation are shared with the other standard
+/// language layouts (see KeyboardLayout::fetchLanguageLayout()).
+constexpr const char *anthyStandardLayoutPath =
+    "virtualkeyboardui/virtualkeyboardui-ja.json";
+
+} // namespace
+#endif
 
 AnthyKeyboard::AnthyKeyboard() :
     typingMethodNameOfKana_(translateDomain(anthyGetTextDomainName.c_str(), "Kana")),
@@ -16,6 +91,18 @@ AnthyKeyboard::AnthyKeyboard() :
     {}
 
 void AnthyKeyboard::updateKeys() {
+#if USE_CUSTOM_LAYOUT
+    // The six JSON layers are the pages this keyboard's own state draws,
+    // so no mode array and no JSON mode is used. Any failure falls through
+    // to the built-in array of the requested state while mode_,
+    // typingMethod_, isZenkakuOn_ and numpadMode_ stay as requested,
+    // keeping the state and the keys consistent.
+    const size_t layer = anthyLayerFor(mode_, typingMethod_, isZenkakuOn_,
+                                       numpadMode_);
+    if (ensureLayoutSnapshot() && loadLayerKeys(layer)) {
+        return;
+    }
+#endif
     if (mode_ == AnthyKeyboardMode::Text) {
         if (typingMethod_ == AnthyTypingMethod::Romaji || !isZenkakuOn_) {
             setTextRomajiKeys();
@@ -26,6 +113,68 @@ void AnthyKeyboard::updateKeys() {
         setMarkKeys();
     }
 }
+
+#if USE_CUSTOM_LAYOUT
+AnthyKeyboard::~AnthyKeyboard() {
+    // I18nKeyboard::keys_ would otherwise outlive loader_ and its JSON
+    // tree. Destroy the borrowed-label keys first.
+    keys_.clear();
+}
+
+bool AnthyKeyboard::ensureLayoutSnapshot() {
+    if (loader_) {
+        return true;
+    }
+    if (layoutAttempted_) {
+        return false; // One lookup per keyboard object: no per-keystroke retry.
+    }
+    layoutAttempted_ = true;
+    try {
+        // The shared fetch pins the first existing entry, reads it once and
+        // adopts only a completed array-root parse; every failure is
+        // diagnosed there and returns null. On null or an exception the
+        // built-in arrays are used, exactly as before.
+        loader_ =
+            KeyboardLayout::fetchLanguageLayout(anthyStandardLayoutPath);
+        return loader_ != nullptr;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to fetch standard Anthy keyboard layout: "
+                      << error.what();
+        return false;
+    }
+}
+
+bool AnthyKeyboard::loadLayerKeys(size_t layer) {
+    try {
+        // Parse a candidate over the in-memory JSON snapshot, not the
+        // filesystem. A failed layer keeps the current keys and loader.
+        auto candidate =
+            std::unique_ptr<KeyboardLayout>(new KeyboardLayout(*loader_));
+        // The standard ja.json carries no ModeSwitchKey metadata block: the
+        // Anthy*SwitchKey classes read this keyboard's state directly, so
+        // the Anthy policy is explicit here and expectedStates is not part
+        // of that contract.
+        if (!candidate->loadLayerStrict(
+                layer, anthyAllowedKeyClasses, 0,
+                KeyboardLayout::LanguageMetadataPolicy::AnthyNoModeSwitchKey)) {
+            return false;
+        }
+        auto nextKeys = std::move(candidate->keys());
+        candidate->keys().clear();
+        // All potentially failing work is done. Destroy old keys before the
+        // JSON they may borrow strings from, then transfer the entire vector
+        // (no null remnants).
+        keys_.clear();
+        loader_ = std::move(candidate);
+        keys_ = std::move(nextKeys);
+        return true;
+    } catch (const std::exception &error) {
+        FCITX_ERROR() << "Failed to load Anthy keyboard layer: "
+                      << error.what();
+        return false;
+    }
+}
+#endif
 
 void AnthyKeyboard::syncState(
     VirtualKeyboard *keyboard,
