@@ -62,7 +62,7 @@ public:
         fcitx::Log::setLogRule("*=2");
         fcitx::Log::setLogStream(stream_);
     }
-    // Fcitx 5.1.6 has no unsetLogStream(): re-attach stderr instead.
+    // Restore stderr before the capture stream is destroyed.
     ~ErrorLogCapture() { fcitx::Log::setLogStream(std::cerr); }
     // A skipped key class is a diagnostic, never a success: the loader
     // still returns true, so the log must stay free of these.

@@ -99,10 +99,8 @@ void NormalKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, boo
         keyboard->sendShiftModifierToIM(inputContext, false);
     }
 
-    // Handle the key the same way as the Full mode of the virtual keyboard
-    // built in Fcitx 5.1.24: let IM process the key, and forward the key
-    // without KeyState::Virtual to the application only when IM does not
-    // process it.
+    // Dispatch through the ordinary key-event pipeline first. If unhandled,
+    // commit printable Shift-only text on press; otherwise forward the key.
     auto event = VirtualKeyboardEvent(inputContext, isRelease, 0);
     event.setKey(key);
     const auto hasProcessedInIME = inputContext->keyEvent(*event.toKeyEvent());

@@ -162,9 +162,8 @@ LayoutConfiguration readLayoutConfiguration(const StandardPath &paths) {
         return result;
     }
     if (!contents.empty()) {
-        // Fcitx 5.1.24 implements the FILE* overload via fileno(), unlike
-        // 5.1.6. A memory stream has no fd. Use an automatically removed,
-        // fd-backed snapshot for the public fd API supported by both versions.
+        // Use an fd-backed snapshot: the FILE* overload may require fileno(),
+        // which memory streams do not provide.
         std::unique_ptr<FILE, FileCloser> stream(std::tmpfile());
         if (!stream) {
             result.diagnostics.push_back({LayoutIssue::ConfigReadError, file.path(), errno});
