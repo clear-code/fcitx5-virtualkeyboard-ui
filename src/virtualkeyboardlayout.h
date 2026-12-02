@@ -162,19 +162,41 @@ protected:
     static std::unique_ptr<KeyboardLayout>
     fetchLanguageLayout(const std::string &relativePath);
 
+    // Metadata policy of the strict language loader. The policy is an
+    // explicit parameter: a zero or negative expectedStates never means
+    // "skip the ModeSwitchKey checks".
+    enum class LanguageMetadataPolicy {
+        // Existing language keyboards (US/RU/KO/Pinyin/Chewing): the
+        // metadata must contain a ModeSwitchKey object whose numberOfStates
+        // matches its stateLabel array and the caller's expectedStates.
+        RequireModeSwitchKey,
+        // Anthy: the standard ja.json has no ModeSwitchKey metadata block,
+        // because its Anthy*SwitchKey classes read the AnthyKeyboard state
+        // directly. A present ModeSwitchKey member (object or explicit
+        // null) is not part of that shape and is rejected, not ignored.
+        // expectedStates is unused under this policy, and the generic
+        // ModeSwitchKey class must not be in the allowed-class set:
+        // loadLayerStrict() rejects that combination before generating.
+        AnthyNoModeSwitchKey,
+    };
+
     // Strict layer load for language keyboards that map their own modes to
     // layer numbers. Unlike the tolerant load(), the structure, types and
     // ranges below are checked before anything is adopted, and any skipped
     // key, invalid row or missing layer makes the whole layer fail, so the
     // caller can fall back to its built-in array. Custom metadata validation
-    // is not applied here; allowedClasses and expectedStates come from the
-    // calling language keyboard. Language keyboards reach this through their
-    // friend declarations (they hold a separate KeyboardLayout object, and
+    // is not applied here; allowedClasses, expectedStates and the metadata
+    // policy come from the calling language keyboard, and the default policy
+    // keeps the existing language call sites on the ModeSwitchKey-required
+    // contract. Language keyboards reach this through their friend
+    // declarations (they hold a separate KeyboardLayout object, and
     // protected access does not cross types); a test probe reaches it by
     // derivation, the same pattern as fetchLanguageLayout() above.
     bool loadLayerStrict(size_t layer,
                          const std::set<std::string> &allowedClasses,
-                         int expectedStates);
+                         int expectedStates,
+                         LanguageMetadataPolicy policy =
+                             LanguageMetadataPolicy::RequireModeSwitchKey);
 
 private:
     friend class CustomKeyboard;
@@ -189,10 +211,13 @@ private:
     bool validateCustomLayer(size_t layer) const;
     bool loadCustomMode(int mode);
     // Metadata shape required by a language keyboard: array root, Keyboard
-    // object, NUL-safe strings, numberOfLayers/layerOffset consistency, no
-    // overflow in the conversions the loader performs, and a ModeSwitchKey
-    // whose state count matches both its labels and the caller's modes.
-    bool validateLanguageMetadata(size_t layer, int expectedStates) const;
+    // object, NUL-safe strings, numberOfLayers/layerOffset consistency and
+    // no overflow in the conversions the loader performs. The policy then
+    // decides the ModeSwitchKey metadata block: required and state-count
+    // checked (RequireModeSwitchKey) or rejected when present
+    // (AnthyNoModeSwitchKey).
+    bool validateLanguageMetadata(size_t layer, int expectedStates,
+                                  LanguageMetadataPolicy policy) const;
     // Row shape of one layer, mirroring loadKeyLayout()'s per-row class
     // carry-over: every generated key must use an allowed class and pass the
     // constructor preconditions for that class.

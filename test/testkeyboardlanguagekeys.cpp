@@ -2,8 +2,11 @@
  * SPDX-License-Identifier: LGPL-2.1-or-later
  *
  * Contract test for the constructor preconditions that the strict language
- * loader (loadLayerStrict -> validateLanguageKeyRows -> languageKeyMembers)
- * checks before generating Pinyin and Chewing specific keys. Headless: a
+ * loader (loadLayerStrict -> validateLanguageMetadata /
+ * validateLanguageKeyRows -> languageKeyMembers) checks before generating
+ * Pinyin, Chewing and Anthy specific keys, and for the metadata policy
+ * separating the ModeSwitchKey-required languages from the Anthy shape.
+ * Headless: a
  * temporary
  * JSON file and the loader only. No language keyboard is connected yet, so
  * the probe calls loadLayerStrict() directly with a test-side allowed-class
@@ -17,22 +20,41 @@
  * testkeyboardcustom.cpp; case "class gate" below only re-checks that the
  * gate itself still runs before any member check.
  *
+ * The Anthy cases use the explicit AnthyNoModeSwitchKey metadata policy
+ * (the standard ja.json shape: no ModeSwitchKey metadata block, because
+ * the Anthy*SwitchKey classes read the AnthyKeyboard state directly) and
+ * the same derivation probe. Generation only: AnthyMarkKey::label(),
+ * AnthyKanaKey::label() and AnthyKanaNumPadKey::click() require an
+ * AnthyKeyboard state, so no label()/click() is called on a foreign
+ * VirtualKeyboard here; dispatch, IM synchronisation and state switching
+ * stay with the later Anthy connection.
+ *
  * The empty-string decisions asserted here follow the constructors:
  * ChewingNumberKey needs a non-empty label and keyName (NULL would reach
  * std::string, and an empty name_ dispatches "None" instead of the number
  * that candidate selection relies on), ChewingNumPadKey needs a non-empty
  * label (it is the commit text and the key name), and the argument-free
  * switch/space/enter/toggle keys require no members at all because their
- * constructors take nothing and override label().
+ * constructors take nothing and override label(). For Anthy: AnthyMarkKey
+ * needs non-empty keyName, label and zenkakuMark (the dispatch name and
+ * the two displays of AnthyMarkKey::label(), never empty in the built-in
+ * arrays), AnthyKanaKey needs a non-empty keyName but accepts empty
+ * upperLabel/upperName (the current ja.json and the built-in JIS-kana
+ * array use empty strings for keys without Shift information), and
+ * AnthyKanaNumPadKey needs a non-empty label (its commit text and key
+ * name).
  */
 #include "virtualkeygeneral.h"
+#include "virtualkeyboardanthy.h"
 #include "virtualkeyboardchewing.h"
 #include "virtualkeyboardlayout.h"
 #include "virtualkeyboardpinyin.h"
 #include <algorithm>
+#include <cmath>
 #include <cstdio>
 #include <fstream>
 #include <iostream>
+#include <memory>
 #include <set>
 #include <string>
 #include <unistd.h>
@@ -54,6 +76,15 @@ public:
     bool loadLayer(size_t layer, const std::set<std::string> &allowed,
                    int expectedStates) {
         return loadLayerStrict(layer, allowed, expectedStates);
+    }
+    // The Anthy metadata policy: no ModeSwitchKey metadata block. The
+    // expectedStates argument of the strict entry point is unused under
+    // that policy (the explicit policy, not a zero or negative state
+    // count, is what decides the ModeSwitchKey checks), so this wrapper
+    // passes a fixed 0.
+    bool loadLayerAnthy(size_t layer, const std::set<std::string> &allowed) {
+        return loadLayerStrict(layer, allowed, 0,
+                               LanguageMetadataPolicy::AnthyNoModeSwitchKey);
     }
 };
 
@@ -119,6 +150,76 @@ template <typename T>
 void requireKey(const std::unique_ptr<StrictLayerProbe> &probe, size_t index) {
     FCITX_ASSERT(index < probe->keys().size());
     FCITX_ASSERT(dynamic_cast<T *>(probe->keys()[index].get()) != nullptr);
+}
+
+template <typename T>
+size_t countKeys(StrictLayerProbe &probe) {
+    size_t count = 0;
+    for (const auto &key : probe.keys()) {
+        if (dynamic_cast<T *>(key.get()) != nullptr) {
+            ++count;
+        }
+    }
+    return count;
+}
+
+// The classes a future Anthy connection would allow: the general keys the
+// bundled ja.json data uses plus the Anthy-specific classes, exactly. The
+// generic ModeSwitchKey, the other languages' specific keys and
+// CustomModeSwitchKey are excluded: Anthy state switching is done by the
+// Anthy*SwitchKey classes reading the AnthyKeyboard state, and the
+// production per-language sets stay covered by their own tests.
+const std::set<std::string> &anthyProbeClasses() {
+    static const std::set<std::string> classes = {
+        "NormalKey",    "NumberKey",   "MarkKey",    "BackSpaceKey",
+        "SpaceKey",     "EnterKey",    "DummyKey",   "EmptyKey",
+        "ShiftToggleKey", "LanguageSwitchKey", "UpKey", "DownKey",
+        "LeftKey",      "RightKey",    "ZenkakuHankakuKey",
+        "AnthyInputModeSwitchKey",     "AnthyTypingMethodSwitchKey",
+        "AnthyModeSwitchKey",          "AnthyNumpadModeSwitchKey",
+        "AnthyKanaKey",                "AnthyKanaNumPadKey",
+        "AnthyMarkKey",
+    };
+    return classes;
+}
+
+// A one-layer document in the standard ja.json metadata shape: no
+// ModeSwitchKey block. Only usable with the Anthy policy.
+std::string anthyDocument(const std::string &row) {
+    return std::string(R"JSON([
+ {"Keyboard":{"label":"JA","languageCode":"ja","numberOfLayers":1,"layerOffset":[1]}},
+ [)JSON") + row + R"JSON(]
+])JSON";
+}
+
+// Loads the row strictly under the Anthy policy and requires the given
+// result.
+std::unique_ptr<StrictLayerProbe> checkAnthyRow(const std::string &row,
+                                               bool expected) {
+    TempJson json(anthyDocument(row));
+    auto probe = std::make_unique<StrictLayerProbe>(json.path());
+    const bool result = probe->loadLayerAnthy(0, anthyProbeClasses());
+    FCITX_ASSERT(result == expected);
+    ++cases;
+    return probe;
+}
+
+// A six-layer document in the standard ja.json metadata shape (no
+// ModeSwitchKey block), one row per layer, exercising the classes the
+// Anthy policy must accept. The NormalKey metadata block mirrors the one
+// the bundled ja.json carries: without the useLabelAsKeyName default
+// pushNormalKey() generates no plain NormalKey at all.
+std::string anthySixLayerDocument() {
+    return R"JSON([
+ {"Keyboard":{"label":"JA","languageCode":"ja","numberOfLayers":6,"layerOffset":[1,2,3,4,5,6]},
+  "NormalKey":{"width":60.0,"useLabelAsKeyName":true}},
+ [{"class":"NormalKey","code":24,"upperLabel":"Q"},"q"],
+ [{"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},","],
+ [{"class":"NumberKey"},"5"],
+ [{"class":"MarkKey","keyName":"period"},"."],
+ [{"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":"","isNumberKey":true},"ぬ"],
+ [{"class":"AnthyKanaNumPadKey"},"7",{"class":"ZenkakuHankakuKey"},"全角",{"class":"AnthyModeSwitchKey"},"A#",{"class":"AnthyNumpadModeSwitchKey"},"#S",{"class":"AnthyTypingMethodSwitchKey"},"ローマ字",{"class":"AnthyInputModeSwitchKey"},"あ"]
+])JSON";
 }
 
 } // namespace
@@ -263,6 +364,325 @@ int main() {
         ++cases;
     }
 
+    // ---- Anthy metadata policy ----
+
+    std::cout << "TEST Anthy policy loads a six-layer document without "
+                 "ModeSwitchKey metadata" << std::endl;
+    {
+        TempJson json(anthySixLayerDocument());
+        StrictLayerProbe probe(json.path());
+        for (size_t layer = 0; layer < 6; ++layer) {
+            FCITX_ASSERT(probe.loadLayerAnthy(layer, anthyProbeClasses()));
+            FCITX_ASSERT(!probe.keys().empty());
+        }
+        ++cases;
+    }
+
+    std::cout << "TEST the same document is rejected by the existing-language "
+                 "policy" << std::endl;
+    {
+        // ModeSwitchKey metadata stays required under the default policy:
+        // the Anthy shape never reaches the existing language keyboards.
+        TempJson json(anthySixLayerDocument());
+        StrictLayerProbe probe(json.path());
+        for (size_t layer = 0; layer < 6; ++layer) {
+            FCITX_ASSERT(!probe.loadLayer(layer, anthyProbeClasses(), 2));
+        }
+        ++cases;
+    }
+
+    std::cout << "TEST the existing-language ModeSwitchKey requirements stay"
+              << std::endl;
+    {
+        // expectedStates must still match the metadata state count (the
+        // document() helper declares numberOfStates 2).
+        TempJson json(document(R"({"class":"PinyinSpaceKey"},"A#")"));
+        StrictLayerProbe probe(json.path());
+        FCITX_ASSERT(!probe.loadLayer(0, zhProbeClasses(), 3));
+        ++cases;
+        // numberOfStates must also match its own stateLabel array.
+        TempJson mismatch(R"JSON([
+ {"Keyboard":{"label":"ZH","languageCode":"zh_CN","numberOfLayers":1,"layerOffset":[1]},
+  "ModeSwitchKey":{"numberOfStates":2,"stateLabel":["A","#","S"]}},
+ [{"class":"PinyinSpaceKey"},"A#"]
+])JSON");
+        StrictLayerProbe strictMismatch(mismatch.path());
+        FCITX_ASSERT(!strictMismatch.loadLayer(0, zhProbeClasses(), 2));
+        ++cases;
+    }
+
+    std::cout << "TEST the Anthy policy still rejects invalid Keyboard and "
+                 "offsets" << std::endl;
+    {
+        // The common metadata checks are shared by both policies.
+        TempJson noLabel(R"JSON([
+ {"Keyboard":{"languageCode":"ja","numberOfLayers":1,"layerOffset":[1]}},
+ [{"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},","]
+])JSON");
+        StrictLayerProbe probe(noLabel.path());
+        FCITX_ASSERT(!probe.loadLayerAnthy(0, anthyProbeClasses()));
+        ++cases;
+        TempJson badOffsets(R"JSON([
+ {"Keyboard":{"label":"JA","languageCode":"ja","numberOfLayers":2,"layerOffset":[1,1]}},
+ [{"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},","],
+ [{"class":"AnthyMarkKey","keyName":"period","zenkakuMark":"。"},"."]
+])JSON");
+        StrictLayerProbe offsetsProbe(badOffsets.path());
+        FCITX_ASSERT(!offsetsProbe.loadLayerAnthy(0, anthyProbeClasses()));
+        ++cases;
+    }
+
+    std::cout << "TEST the Anthy policy rejects the generic ModeSwitchKey"
+              << std::endl;
+    {
+        // Policy and allowed-class set must not contradict each other: the
+        // Anthy policy has no ModeSwitchKey metadata, so a generic
+        // ModeSwitchKey in the allowed set is rejected before anything is
+        // generated.
+        auto allowed = anthyProbeClasses();
+        allowed.insert("ModeSwitchKey");
+        TempJson json(anthyDocument(
+            R"({"class":"NormalKey","code":24,"upperLabel":"Q"},"q")"));
+        StrictLayerProbe probe(json.path());
+        FCITX_ASSERT(!probe.loadLayerAnthy(0, allowed));
+        FCITX_ASSERT(probe.keys().empty());
+        ++cases;
+        // Without the contradiction the class gate rejects the class
+        // itself: the Anthy allowed set does not contain it.
+        checkAnthyRow(R"({"class":"ModeSwitchKey"},"A#")", false);
+    }
+
+    std::cout << "TEST a present ModeSwitchKey metadata block is rejected "
+                 "under the Anthy policy" << std::endl;
+    {
+        // The contract is explicit: the Anthy shape has no ModeSwitchKey
+        // block, and a present one (well-formed object or explicit null)
+        // is rejected, not ignored.
+        TempJson present(R"JSON([
+ {"Keyboard":{"label":"JA","languageCode":"ja","numberOfLayers":1,"layerOffset":[1]},
+  "ModeSwitchKey":{"numberOfStates":2,"stateLabel":["A","#"]}},
+ [{"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},","]
+])JSON");
+        StrictLayerProbe probe(present.path());
+        FCITX_ASSERT(!probe.loadLayerAnthy(0, anthyProbeClasses()));
+        ++cases;
+        TempJson explicitNull(R"JSON([
+ {"Keyboard":{"label":"JA","languageCode":"ja","numberOfLayers":1,"layerOffset":[1]},
+  "ModeSwitchKey":null},
+ [{"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},","]
+])JSON");
+        StrictLayerProbe nullProbe(explicitNull.path());
+        FCITX_ASSERT(!nullProbe.loadLayerAnthy(0, anthyProbeClasses()));
+        ++cases;
+    }
+
+    // ---- Anthy specific key arguments ----
+
+    std::cout << "TEST AnthyMarkKey valid form generates" << std::endl;
+    {
+        auto probe = checkAnthyRow(
+            R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},",")",
+            true);
+        requireKey<AnthyMarkKey>(probe, 0);
+    }
+
+    std::cout << "TEST AnthyMarkKey keyName and zenkakuMark defects rejected"
+              << std::endl;
+    // Missing, null, non-string, embedded NUL and empty keyName: the first
+    // four reach std::string as NULL or a truncated/stringified value, and
+    // an empty name_ dispatches "None". zenkakuMark is the full-width
+    // display of AnthyMarkKey::label(); the built-in arrays never leave it
+    // missing, empty or NUL-truncated.
+    checkAnthyRow(R"({"class":"AnthyMarkKey","zenkakuMark":"、"},",")", false);
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":null,"zenkakuMark":"、"},",")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":1,"zenkakuMark":"、"},",")",
+             false);
+    checkAnthyRow(
+        R"({"class":"AnthyMarkKey","keyName":"c\u0000x","zenkakuMark":"、"},",")",
+        false);
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":"","zenkakuMark":"、"},",")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":"comma"},",")", false);
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":null},",")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":""},",")",
+             false);
+    checkAnthyRow(
+        R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、\u0000x"},",")",
+        false);
+
+    std::cout << "TEST AnthyMarkKey empty label rejected" << std::endl;
+    // The row string is hankakuMark_, the display shown while the zenkaku
+    // state is off; the built-in arrays never leave it empty.
+    checkAnthyRow(R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},"")",
+             false);
+
+    std::cout << "TEST AnthyKanaKey valid form generates" << std::endl;
+    {
+        auto probe = checkAnthyRow(
+            R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"ぁ","upperName":"numbersign","isNumberKey":true},"ぬ")",
+            true);
+        requireKey<AnthyKanaKey>(probe, 0);
+    }
+
+    std::cout << "TEST AnthyKanaKey required member defects rejected"
+              << std::endl;
+    // keyName, upperLabel and upperName are read with
+    // json_object_get_string() and passed to std::string: missing, null,
+    // non-string or NUL-truncated values are rejected before generating.
+    // An empty keyName would dispatch "None" and, for isNumberKey, is the
+    // label shown while selecting candidates.
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"upperLabel":"ぁ","upperName":"numbersign"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":null,"upperLabel":"ぁ","upperName":"numbersign"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1\u0000x","upperLabel":"ぁ","upperName":"numbersign"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"","upperLabel":"ぁ","upperName":"numbersign"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperName":"numbersign"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":1,"upperName":"numbersign"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"ぁ"},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"ぁ","upperName":null},"ぬ")",
+             false);
+
+    std::cout << "TEST AnthyKanaKey isNumberKey omitted, true, false and "
+                 "invalid types" << std::endl;
+    {
+        // Omitted keeps the existing contract: the 5-argument constructor
+        // defaults isNumberKey to false (76 of the 96 bundled kana keys
+        // use this form).
+        auto omitted = checkAnthyRow(
+            R"({"class":"AnthyKanaKey","code":24,"keyName":"q","upperLabel":"","upperName":"Q"},"ぬ")",
+            true);
+        requireKey<AnthyKanaKey>(omitted, 0);
+        checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":"","isNumberKey":true},"ぬ")",
+             true);
+        checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":"","isNumberKey":false},"ぬ")",
+             true);
+        // pushAnthyKanaKey() skips the key for any other type, so the
+        // strict path rejects it (an explicit null included, even though
+        // the tolerant path treats it as the omitted case).
+        checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":"","isNumberKey":"x"},"ぬ")",
+             false);
+        checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":"","isNumberKey":1},"ぬ")",
+             false);
+        checkAnthyRow(R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":"","isNumberKey":null},"ぬ")",
+             false);
+    }
+
+    std::cout << "TEST AnthyKanaKey empty upperLabel and upperName accepted"
+              << std::endl;
+    {
+        // The current ja.json and the built-in setTextJisKanaKeys() array
+        // both use empty strings here for keys without Shift information:
+        // that is a Shift-information gap in the data, not an unsafe
+        // constructor argument, so generation stays accepted.
+        auto probe = checkAnthyRow(
+            R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":""},"ぬ")",
+            true);
+        requireKey<AnthyKanaKey>(probe, 0);
+    }
+
+    std::cout << "TEST AnthyKanaKey code defects rejected" << std::endl;
+    // pushAnthyKanaKey() reads code unconditionally and narrows it through
+    // int into the uint32_t parameter, so the NormalKey contract applies:
+    // required, integer, inside the loader's int range. A present code of
+    // 0 stays accepted like the other NormalKey forms.
+    checkAnthyRow(R"({"class":"AnthyKanaKey","keyName":"1","upperLabel":"","upperName":""},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":"10","keyName":"1","upperLabel":"","upperName":""},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":-1,"keyName":"1","upperLabel":"","upperName":""},"ぬ")",
+             false);
+    checkAnthyRow(R"({"class":"AnthyKanaKey","code":2147483648,"keyName":"1","upperLabel":"","upperName":""},"ぬ")",
+             false);
+    {
+        auto probe = checkAnthyRow(
+            R"({"class":"AnthyKanaKey","code":0,"keyName":"1","upperLabel":"","upperName":""},"ぬ")",
+            true);
+        requireKey<AnthyKanaKey>(probe, 0);
+    }
+
+    std::cout << "TEST AnthyKanaNumPadKey valid, empty and NUL label"
+              << std::endl;
+    {
+        // The row string is both the commit text and the key name
+        // (AnthyKanaNumPadKey::click()); an empty one would commit
+        // nothing and dispatch "None", and a NUL-truncated one is not the
+        // intended digit.
+        auto probe = checkAnthyRow(R"({"class":"AnthyKanaNumPadKey"},"7")",
+                                   true);
+        requireKey<AnthyKanaNumPadKey>(probe, 0);
+        checkAnthyRow(R"({"class":"AnthyKanaNumPadKey"},"")", false);
+        checkAnthyRow(R"({"class":"AnthyKanaNumPadKey"},"7\u0000x")", false);
+    }
+
+    std::cout << "TEST argument-free Anthy keys generate" << std::endl;
+    {
+        // Their constructors take nothing and their label() is fixed, so
+        // no member is required; the following label string is still what
+        // makes the loader generate the key at all.
+        auto probe = checkAnthyRow(
+            R"({"class":"ZenkakuHankakuKey"},"全角")"
+            R"(,{"class":"AnthyModeSwitchKey"},"A#")"
+            R"(,{"class":"AnthyNumpadModeSwitchKey"},"#S")"
+            R"(,{"class":"AnthyTypingMethodSwitchKey"},"ローマ字")"
+            R"(,{"class":"AnthyInputModeSwitchKey"},"あ")",
+            true);
+        requireKey<ZenkakuHankakuKey>(probe, 0);
+        requireKey<AnthyModeSwitchKey>(probe, 1);
+        requireKey<AnthyNumpadModeSwitchKey>(probe, 2);
+        requireKey<AnthyTypingMethodSwitchKey>(probe, 3);
+        requireKey<AnthyInputModeSwitchKey>(probe, 4);
+    }
+
+    std::cout << "TEST argument-free Anthy key with empty label still "
+                 "generates" << std::endl;
+    {
+        // The label is unused by these constructors: no dummy member is
+        // demanded.
+        auto probe = checkAnthyRow(R"({"class":"ZenkakuHankakuKey"},"")",
+                                   true);
+        requireKey<ZenkakuHankakuKey>(probe, 0);
+    }
+
+    std::cout << "TEST a defective Anthy key fails the whole layer"
+              << std::endl;
+    {
+        // A valid key before the defect must not turn the layer into a
+        // partial success.
+        checkAnthyRow(
+            R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},",")"
+            R"(,{"class":"AnthyMarkKey","keyName":"period"})"
+            R"(,{"class":"AnthyMarkKey","keyName":"period","zenkakuMark":"。"},".")",
+            false);
+    }
+
+    std::cout << "TEST existing-language and Custom sets still reject Anthy "
+                 "keys" << std::endl;
+    {
+        // The zh probe set (the shape of the current per-language sets:
+        // general keys plus one language's specific keys) rejects the
+        // Anthy classes before any member check.
+        TempJson json(document(
+            R"({"class":"AnthyKanaKey","code":10,"keyName":"1","upperLabel":"","upperName":""},"ぬ")"));
+        StrictLayerProbe probe(json.path());
+        FCITX_ASSERT(!probe.loadLayer(0, zhProbeClasses(), 2));
+        ++cases;
+        TempJson mark(document(
+            R"({"class":"AnthyMarkKey","keyName":"comma","zenkakuMark":"、"},",")"));
+        StrictLayerProbe markProbe(mark.path());
+        FCITX_ASSERT(!markProbe.loadLayer(0, {"DummyKey"}, 2));
+        ++cases;
+        // And the Anthy set excludes CustomModeSwitchKey.
+        checkAnthyRow(R"({"class":"CustomModeSwitchKey"},"A#")", false);
+    }
+
 #ifdef VIRTUALKEYBOARDUI_KEYBOARDS_DIR
     std::cout << "TEST the bundled zh data passes the new preconditions"
               << std::endl;
@@ -301,6 +721,153 @@ int main() {
             }
             ++cases;
         }
+    }
+
+    std::cout << "TEST the bundled ja data loads strictly under the Anthy "
+                 "policy" << std::endl;
+    {
+        // The adopted ja.json is exactly the shape the Anthy policy is
+        // defined for: six layers, no ModeSwitchKey metadata block, and
+        // only the classes of the Anthy probe set. A future Anthy
+        // connection must be able to load every layer strictly; this
+        // checks the data against the new member checks without
+        // connecting one. The metadata block declares numberOfLayers 6.
+        const std::string path = std::string(VIRTUALKEYBOARDUI_KEYBOARDS_DIR) +
+                                 "virtualkeyboardui-ja.json";
+        StrictLayerProbe probe(path);
+        FCITX_ASSERT(probe.hasRoot());
+        for (size_t layer = 0; layer < 6; ++layer) {
+            FCITX_ASSERT(probe.loadLayerAnthy(layer, anthyProbeClasses()));
+            FCITX_ASSERT(!probe.keys().empty());
+            for (const auto &key : probe.keys()) {
+                // Every generated key keeps a finite positive width: the
+                // NormalKey metadata default and the per-key width and
+                // scale handling stay applied through the strict path.
+                const double width = key->width();
+                FCITX_ASSERT(std::isfinite(width) && width > 0.0);
+            }
+        }
+        ++cases;
+    }
+
+    std::cout << "TEST the bundled ja data generates the Anthy key classes"
+              << std::endl;
+    {
+        // Generation and ownership only: the counts below are the per-class
+        // key counts of the bundled data, so the strict path must
+        // instantiate every one of them (a skipped key would also fail the
+        // layer, but the counts pin the class mix against a later data
+        // edit). label()/click() need an AnthyKeyboard state and are not
+        // called here; only the dynamic_cast type check is used.
+        const std::string path = std::string(VIRTUALKEYBOARDUI_KEYBOARDS_DIR) +
+                                 "virtualkeyboardui-ja.json";
+        StrictLayerProbe probe(path);
+        size_t kana = 0, mark = 0, numpad = 0, zenkaku = 0;
+        size_t mode = 0, numpadMode = 0, typing = 0, inputMode = 0;
+        for (size_t layer = 0; layer < 6; ++layer) {
+            FCITX_ASSERT(probe.loadLayerAnthy(layer, anthyProbeClasses()));
+            kana += countKeys<AnthyKanaKey>(probe);
+            mark += countKeys<AnthyMarkKey>(probe);
+            numpad += countKeys<AnthyKanaNumPadKey>(probe);
+            zenkaku += countKeys<ZenkakuHankakuKey>(probe);
+            mode += countKeys<AnthyModeSwitchKey>(probe);
+            numpadMode += countKeys<AnthyNumpadModeSwitchKey>(probe);
+            typing += countKeys<AnthyTypingMethodSwitchKey>(probe);
+            inputMode += countKeys<AnthyInputModeSwitchKey>(probe);
+        }
+        FCITX_ASSERT(kana == 96);
+        FCITX_ASSERT(mark == 84);
+        FCITX_ASSERT(numpad == 10);
+        FCITX_ASSERT(zenkaku == 6);
+        FCITX_ASSERT(mode == 6);
+        FCITX_ASSERT(numpadMode == 6);
+        FCITX_ASSERT(typing == 3);
+        FCITX_ASSERT(inputMode == 3);
+        ++cases;
+    }
+
+    std::cout << "TEST the known ja.json data differences stay unmodified"
+              << std::endl;
+    {
+        // These are data differences in the bundled ja.json, not loader
+        // behaviour: the strict load above passing only means the
+        // structure and the constructor arguments are safe, it does not
+        // approve these values as semantically correct. The counts below
+        // fix the current state of each difference so that fixing the data
+        // has to update this test at the same time:
+        // - one AnthyMarkKey with label "," carries keyName "period"
+        //   instead of "comma" (layer 1 only); the three correct "comma"
+        //   keys are counted too so the pair stays comparable
+        // - two AnthyMarkKey keyName "semicolon" carry zenkakuMark U+30FB
+        //   (the middle dot) instead of the full-width semicolon
+        // - two AnthyKanaKey keyName "8" carry code 16 while the built-in
+        //   JIS-kana array uses 17 for "8" (keyName "7" already matches)
+        // - 24 AnthyKanaKey entries have an empty upperLabel and upperName
+        //   pair, the Shift-information gap accepted above
+        const std::string path = std::string(VIRTUALKEYBOARDUI_KEYBOARDS_DIR) +
+                                 "virtualkeyboardui-ja.json";
+        json_object *root = json_object_from_file(path.c_str());
+        FCITX_ASSERT(root != nullptr);
+        std::unique_ptr<json_object, decltype(&json_object_put)> owner(
+            root, &json_object_put);
+        auto isStringEquals = [](json_object *item, const char *name,
+                                 const char *expected) {
+            json_object *value = nullptr;
+            return json_object_object_get_ex(item, name, &value) &&
+                   json_object_is_type(value, json_type_string) &&
+                   !strcmp(json_object_get_string(value), expected);
+        };
+        size_t wrongComma = 0, correctComma = 0, semicolonMiddle = 0;
+        size_t kana8Code16 = 0, emptyUpperPair = 0;
+        for (size_t i = 0; i < json_object_array_length(root); ++i) {
+            json_object *row = json_object_array_get_idx(root, i);
+            if (!json_object_is_type(row, json_type_array)) {
+                continue; // the metadata object
+            }
+            for (size_t j = 0; j < json_object_array_length(row); ++j) {
+                json_object *item = json_object_array_get_idx(row, j);
+                if (!json_object_is_type(item, json_type_object)) {
+                    continue;
+                }
+                json_object *klass = nullptr;
+                if (!json_object_object_get_ex(item, "class", &klass) ||
+                    !json_object_is_type(klass, json_type_string)) {
+                    continue;
+                }
+                const char *klassName = json_object_get_string(klass);
+                if (!strcmp(klassName, "AnthyMarkKey")) {
+                    if (isStringEquals(item, "zenkakuMark", "\u3001")) {
+                        if (isStringEquals(item, "keyName", "period")) {
+                            ++wrongComma;
+                        } else if (isStringEquals(item, "keyName", "comma")) {
+                            ++correctComma;
+                        }
+                    }
+                    if (isStringEquals(item, "keyName", "semicolon") &&
+                        isStringEquals(item, "zenkakuMark", "\u30fb")) {
+                        ++semicolonMiddle;
+                    }
+                } else if (!strcmp(klassName, "AnthyKanaKey")) {
+                    json_object *code = nullptr;
+                    if (isStringEquals(item, "keyName", "8") &&
+                        json_object_object_get_ex(item, "code", &code) &&
+                        json_object_is_type(code, json_type_int) &&
+                        json_object_get_int(code) == 16) {
+                        ++kana8Code16;
+                    }
+                    if (isStringEquals(item, "upperLabel", "") &&
+                        isStringEquals(item, "upperName", "")) {
+                        ++emptyUpperPair;
+                    }
+                }
+            }
+        }
+        FCITX_ASSERT(wrongComma == 1);
+        FCITX_ASSERT(correctComma == 3);
+        FCITX_ASSERT(semicolonMiddle == 2);
+        FCITX_ASSERT(kana8Code16 == 2);
+        FCITX_ASSERT(emptyUpperPair == 24);
+        ++cases;
     }
 #endif
 

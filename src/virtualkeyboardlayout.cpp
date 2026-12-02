@@ -157,11 +157,64 @@ bool languageKeyMembers(json_object *item, const char *klassName) {
         if (!languageIntInRange(json_object_object_get(item, "code"))) {
             return false;
         }
+    } else if (!strcmp(klassName, "AnthyMarkKey")) {
+        // pushKey() hands json_object_get_string() results straight to
+        // AnthyMarkKey(keyName, label, zenkakuMark): a missing or JSON null
+        // keyName/zenkakuMark can arrive as NULL, which std::string cannot
+        // take, and a non-string value arrives as its stringified JSON text
+        // instead of the intended name or mark. keyName is the dispatch
+        // name (MarkKey("", name)), and label and zenkakuMark are the
+        // key's only displays: AnthyMarkKey::label() returns zenkakuMark_
+        // or the row label by the zenkaku state. The built-in
+        // setTextRomajiKeys()/setMarkKeys() arrays never leave any of the
+        // three empty, and an empty name_ would dispatch "None", so all
+        // three are required non-empty NUL-safe strings before generating.
+        if (!customString(json_object_object_get(item, "keyName"))) {
+            return false;
+        }
+        if (!customString(json_object_object_get(item, "zenkakuMark"))) {
+            return false;
+        }
+    } else if (!strcmp(klassName, "AnthyKanaKey")) {
+        // pushAnthyKanaKey() reads keyName, upperLabel and upperName with
+        // json_object_get_string() and passes them to std::string, so all
+        // three members must exist as NUL-safe strings. An empty
+        // upperLabel/upperName stays accepted: the current ja.json and the
+        // built-in setTextJisKanaKeys() array use empty strings for keys
+        // without Shift information, so that is a Shift-information gap in
+        // the data, not an unsafe constructor argument. keyName is the
+        // dispatch name and, for isNumberKey, the label shown while
+        // selecting candidates (AnthyKanaKey::label()); an empty name_
+        // would dispatch "None", so it must be non-empty like
+        // ChewingNumberKey's. code follows the NormalKey contract (this
+        // key is a NormalKey): required, integer, inside the loader's int
+        // range. isNumberKey keeps its existing contract: absent means
+        // false, and a present value must be a boolean, because
+        // pushAnthyKanaKey() skips the key for any other type.
+        if (!customString(json_object_object_get(item, "keyName"))) {
+            return false;
+        }
+        for (const auto *name : {"upperLabel", "upperName"}) {
+            if (!customStringAllowEmpty(
+                    json_object_object_get(item, name))) {
+                return false;
+            }
+        }
+        if (!languageIntInRange(json_object_object_get(item, "code"))) {
+            return false;
+        }
+        json_object *isNumberKey = nullptr;
+        if (json_object_object_get_ex(item, "isNumberKey", &isNumberKey) &&
+            !json_object_is_type(isNumberKey, json_type_boolean)) {
+            return false;
+        }
     }
-    // ChewingNumPadKey(number) and the argument-free Pinyin*/Chewing* switch,
-    // space, enter and toggle keys read no members here: the switch, space,
-    // enter and toggle constructors take nothing, and ChewingNumPadKey's only
-    // input is the row's label string, checked with the string items below.
+    // ChewingNumPadKey(number), AnthyKanaNumPadKey(number) and the
+    // argument-free Pinyin*/Chewing* switch, space, enter and toggle keys
+    // and ZenkakuHankakuKey / Anthy*SwitchKey read no members here: the
+    // switch, space, enter and toggle constructors take nothing and their
+    // label() is fixed, and the two number-pad keys take only the row's
+    // label string, checked with the string items below.
     return true;
 }
 
@@ -381,7 +434,8 @@ KeyboardLayout::fetchLanguageLayout(const std::string &relativePath) {
 }
 
 bool KeyboardLayout::validateLanguageMetadata(size_t layer,
-                                              int expectedStates) const {
+                                              int expectedStates,
+                                              LanguageMetadataPolicy policy) const {
     if (!json_object_is_type(json_, json_type_array) ||
         !json_object_is_type(metadata_, json_type_object)) {
         return false;
@@ -437,11 +491,28 @@ bool KeyboardLayout::validateLanguageMetadata(size_t layer,
             return false;
         }
     }
+    // json_object_object_get() returns NULL for an explicit null member
+    // too (json-c stores a null object member as a NULL value), so the
+    // presence of the member itself is taken from json_object_object_get_ex.
+    json_object *modes = nullptr;
+    const bool hasModes =
+        json_object_object_get_ex(metadata_, "ModeSwitchKey", &modes);
+    if (policy == LanguageMetadataPolicy::AnthyNoModeSwitchKey) {
+        // The Anthy policy is defined for the standard ja.json shape, which
+        // carries no ModeSwitchKey metadata block: the Anthy*SwitchKey
+        // classes read the AnthyKeyboard state directly and no
+        // stateLabel(currentIndex) lookup happens. A present member
+        // (object or explicit null) is outside that shape, and its state
+        // count could not be compared against the AnthyKeyboard modes, so
+        // it is rejected here rather than silently ignored.
+        return !hasModes;
+    }
     // ModeSwitchKey: pushKey() builds it from numberOfStates and stateLabels,
     // and fillLayout() reads stateLabel(currentIndex). A mismatch would be
     // out-of-bounds at draw time, so the count must match the labels and the
-    // calling language keyboard's modes before adoption.
-    auto *modes = json_object_object_get(metadata_, "ModeSwitchKey");
+    // calling language keyboard's modes before adoption. An explicit null
+    // member stays rejected here as before: json_object_is_type(NULL, ...)
+    // is false for anything but json_type_null.
     if (!json_object_is_type(modes, json_type_object)) {
         return false;
     }
@@ -529,15 +600,20 @@ bool KeyboardLayout::validateLanguageKeyRows(
                     return false;
                 }
                 // The string is the key's label: NUL-safe, empty allowed for
-                // the label-only forms. ChewingNumberKey and ChewingNumPadKey
-                // are the exception: pushKey() passes this string straight to
-                // their label/number strings, which are the key's only
-                // display and, for ChewingNumPadKey, also the commit text
-                // and the key name. An empty one would show nothing, commit
-                // nothing and dispatch "None"; the built-in arrays never
-                // generate such a key.
+                // the label-only forms. ChewingNumberKey, ChewingNumPadKey,
+                // AnthyMarkKey and AnthyKanaNumPadKey are the exception:
+                // pushKey() passes this string straight to their label or
+                // number strings, which are the key's only display and, for
+                // ChewingNumPadKey and AnthyKanaNumPadKey, also the commit
+                // text and the key name. For AnthyMarkKey the string is the
+                // hankakuMark_ that AnthyMarkKey::label() shows whenever the
+                // zenkaku state is off. An empty one would show nothing,
+                // commit nothing or dispatch "None"; the built-in arrays
+                // never generate such a key.
                 if (!strcmp(klassName, "ChewingNumberKey") ||
-                    !strcmp(klassName, "ChewingNumPadKey")) {
+                    !strcmp(klassName, "ChewingNumPadKey") ||
+                    !strcmp(klassName, "AnthyMarkKey") ||
+                    !strcmp(klassName, "AnthyKanaNumPadKey")) {
                     if (!customString(item)) {
                         return false;
                     }
@@ -776,11 +852,22 @@ bool KeyboardLayout::loadCustomMode(int mode) {
 
 bool KeyboardLayout::loadLayerStrict(size_t layer,
                                      const std::set<std::string> &allowedClasses,
-                                     int expectedStates) {
+                                     int expectedStates,
+                                     LanguageMetadataPolicy policy) {
+    // A policy and allowed-class set that contradict each other are a
+    // caller bug, not data: under the Anthy policy there is no
+    // ModeSwitchKey metadata, so a generic ModeSwitchKey in the allowed
+    // set could only ever be built from empty state labels. Reject the
+    // combination before anything is generated.
+    if (policy == LanguageMetadataPolicy::AnthyNoModeSwitchKey &&
+        allowedClasses.count("ModeSwitchKey")) {
+        FCITX_KEYBOARD_LAYOUT() << "Rejected before adoption: layer " << layer;
+        return false;
+    }
     // Nothing is parsed or adopted until the structure, types and ranges are
     // confirmed, so a state-count mismatch cannot reach fillLayout() as an
     // out-of-bounds stateLabel() lookup.
-    if (!validateLanguageMetadata(layer, expectedStates) ||
+    if (!validateLanguageMetadata(layer, expectedStates, policy) ||
         !validateLanguageKeyRows(layer, allowedClasses)) {
         FCITX_KEYBOARD_LAYOUT() << "Rejected before adoption: layer " << layer;
         return false;
