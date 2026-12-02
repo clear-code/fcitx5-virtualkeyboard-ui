@@ -36,7 +36,17 @@
 
 データ注記：`virtualkeyboardui-ja.json` に `"class": "ZenKakuHankakuKey"`
 という誤記が 1 件あったため、ローダが実際に認識するクラス名
-`ZenkakuHankakuKey` へ訂正した。他のデータ変更はしていない。
+`ZenkakuHankakuKey` へ訂正した。さらに、組み込み Anthy 配列とデータが
+食い違っていたキーを組み込み側の値へ訂正した：、のキーの keyName を
+`period` から `comma` へ、semicolon キー 2 件の `zenkakuMark` を中点から
+全角セミコロンへ、Anthy が状態依存の記号として表示する NumberKey・
+MarkKey 計 10 件を `AnthyMarkKey` へ、かな面ラベル 8/9/0 のキーの code を
+組み込み JIS かな配列と同じ 17/18/19 へ変更している。かなキーに `scale`
+の追加は不要だった：`AnthyKanaKey` はコンストラクタで 0.8 倍の幅を
+適用しており、ローダは明示 scale をそれに乗算する。Anthy キーボードは
+今もこのファイルを自動では読み込まない。生成キーを実際の Anthy 入力で
+動かした確認は未実施。長音キーやほ/へ等の疑わしい code は変更せず
+別レビューへ回している。
 
 `virtualkeyboardui-ru.ext.json` には 4 個の MarkKey で `keyName` が空文字の
 まま `code`/`withShift` を持つものがある。これは後述の「MarkKey の形」で

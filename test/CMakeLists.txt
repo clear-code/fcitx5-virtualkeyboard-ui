@@ -15,7 +15,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardko
     testkeyboardlanguagekeys
     testkeyboardpinyin
-    testkeyboardchewing)
+    testkeyboardchewing
+    testkeyboardanthydata)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -70,6 +71,10 @@ target_compile_definitions(testkeyboardpinyin PRIVATE
 # tree through the temporary PkgData environment.
 target_compile_definitions(testkeyboardchewing PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
+# The Anthy data test reads the bundled ja data from the source tree through
+# the temporary PkgData environment.
+target_compile_definitions(testkeyboardanthydata PRIVATE
+    VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 # The fetch-bound cases fork with alarm(5); ctest must not wait forever if a
 # read ever blocks, so the whole test is bounded here too.
 set_tests_properties(testkeyboardus PROPERTIES TIMEOUT 30)
@@ -77,3 +82,6 @@ set_tests_properties(testkeyboardru PROPERTIES TIMEOUT 30)
 set_tests_properties(testkeyboardko PROPERTIES TIMEOUT 30)
 set_tests_properties(testkeyboardpinyin PROPERTIES TIMEOUT 30)
 set_tests_properties(testkeyboardchewing PROPERTIES TIMEOUT 30)
+# The Anthy data test builds every ja layer through the strict loader and a
+# real VirtualKeyboard owner; bounded like the other IM connection tests.
+set_tests_properties(testkeyboardanthydata PROPERTIES TIMEOUT 30)

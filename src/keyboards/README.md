@@ -39,8 +39,20 @@ count alone would not make it a valid Custom layout.
 
 Data note: `virtualkeyboardui-ja.json` had one key written as
 `"class": "ZenKakuHankakuKey"`; it is corrected to the class name the
-loader actually recognises, `ZenkakuHankakuKey`. No other data changes
-were made.
+loader actually recognises, `ZenkakuHankakuKey`. Beyond that, the keys
+whose data disagreed with the built-in Anthy arrays were corrected to
+the built-in values: the 、 key is named `comma` instead of `period`,
+the two semicolon keys carry the full-width semicolon as their
+`zenkakuMark` instead of the middle dot, the 10 NumberKey and MarkKey
+marks that the Anthy keyboard shows as state-dependent marks are
+rewritten as `AnthyMarkKey`, and the kana keys labelled 8/9/0 carry
+the codes 17/18/19 the built-in JIS-kana array uses. The kana keys
+needed no `scale` added: `AnthyKanaKey` applies its 0.8 width factor in
+its constructor, and the loader multiplies that by any explicit scale.
+The Anthy keyboard still does not load this file by itself, and the
+generated keys have not been exercised on a real Anthy session; the
+remaining questionable codes (the long-vowel key and the ho/he keys)
+are left unchanged for a separate review.
 
 `virtualkeyboardui-ru.ext.json` contains four MarkKey entries with an
 empty `keyName` next to `code`/`withShift`. That is the keycode-first

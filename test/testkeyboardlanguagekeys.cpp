@@ -776,7 +776,10 @@ int main() {
             inputMode += countKeys<AnthyInputModeSwitchKey>(probe);
         }
         FCITX_ASSERT(kana == 96);
-        FCITX_ASSERT(mark == 84);
+        // 84 before the approved data corrections; the 4 NumberKey keys
+        // (5/6/8/9) and the 6 MarkKey keys (period/exclam/question on the
+        // two Mark layers) became AnthyMarkKey.
+        FCITX_ASSERT(mark == 94);
         FCITX_ASSERT(numpad == 10);
         FCITX_ASSERT(zenkaku == 6);
         FCITX_ASSERT(mode == 6);
@@ -786,24 +789,17 @@ int main() {
         ++cases;
     }
 
-    std::cout << "TEST the known ja.json data differences stay unmodified"
+    std::cout << "TEST the corrected ja.json data names the built-in Anthy "
+                 "values"
               << std::endl;
     {
-        // These are data differences in the bundled ja.json, not loader
-        // behaviour: the strict load above passing only means the
-        // structure and the constructor arguments are safe, it does not
-        // approve these values as semantically correct. The counts below
-        // fix the current state of each difference so that fixing the data
-        // has to update this test at the same time:
-        // - one AnthyMarkKey with label "," carries keyName "period"
-        //   instead of "comma" (layer 1 only); the three correct "comma"
-        //   keys are counted too so the pair stays comparable
-        // - two AnthyMarkKey keyName "semicolon" carry zenkakuMark U+30FB
-        //   (the middle dot) instead of the full-width semicolon
-        // - two AnthyKanaKey keyName "8" carry code 16 while the built-in
-        //   JIS-kana array uses 17 for "8" (keyName "7" already matches)
-        // - 24 AnthyKanaKey entries have an empty upperLabel and upperName
-        //   pair, the Shift-information gap accepted above
+        // The approved ja.json corrections, pinned as values: each entry is
+        // the keyName, zenkakuMark or code that the built-in Anthy arrays
+        // use for the same key, so the bundled data and the built-in arrays
+        // stay comparable. The generation and dispatch of these keys under a
+        // real AnthyKeyboard are checked by testkeyboardanthydata.
+        // The empty upperLabel/upperName pairs are a known gap that this
+        // round did not change, and their count stays pinned here.
         const std::string path = std::string(VIRTUALKEYBOARDUI_KEYBOARDS_DIR) +
                                  "virtualkeyboardui-ja.json";
         json_object *root = json_object_from_file(path.c_str());
@@ -817,8 +813,17 @@ int main() {
                    json_object_is_type(value, json_type_string) &&
                    !strcmp(json_object_get_string(value), expected);
         };
-        size_t wrongComma = 0, correctComma = 0, semicolonMiddle = 0;
-        size_t kana8Code16 = 0, emptyUpperPair = 0;
+        auto isCodeEquals = [](json_object *item, int expected) {
+            json_object *value = nullptr;
+            return json_object_object_get_ex(item, "code", &value) &&
+                   json_object_is_type(value, json_type_int) &&
+                   json_object_get_int(value) == expected;
+        };
+        size_t commaWrong = 0, commaCorrect = 0;
+        size_t semicolonMiddle = 0, semicolonFull = 0;
+        size_t kana8Old = 0, kana9Old = 0, kana0Old = 0;
+        size_t kana8 = 0, kana9 = 0, kana0 = 0;
+        size_t emptyUpperPair = 0;
         for (size_t i = 0; i < json_object_array_length(root); ++i) {
             json_object *row = json_object_array_get_idx(root, i);
             if (!json_object_is_type(row, json_type_array)) {
@@ -836,24 +841,38 @@ int main() {
                 }
                 const char *klassName = json_object_get_string(klass);
                 if (!strcmp(klassName, "AnthyMarkKey")) {
+                    // The 、 key must be named "comma", as the built-in
+                    // AnthyMarkKey("comma", ",", "、") is; no 、 key may
+                    // stay named "period".
                     if (isStringEquals(item, "zenkakuMark", "\u3001")) {
                         if (isStringEquals(item, "keyName", "period")) {
-                            ++wrongComma;
+                            ++commaWrong;
                         } else if (isStringEquals(item, "keyName", "comma")) {
-                            ++correctComma;
+                            ++commaCorrect;
                         }
                     }
-                    if (isStringEquals(item, "keyName", "semicolon") &&
-                        isStringEquals(item, "zenkakuMark", "\u30fb")) {
-                        ++semicolonMiddle;
+                    // The semicolon keys must carry the full-width
+                    // semicolon, not the middle dot of the old data.
+                    if (isStringEquals(item, "keyName", "semicolon")) {
+                        if (isStringEquals(item, "zenkakuMark", "\u30fb")) {
+                            ++semicolonMiddle;
+                        } else if (isStringEquals(item, "zenkakuMark",
+                                                 "\uff1b")) {
+                            ++semicolonFull;
+                        }
                     }
                 } else if (!strcmp(klassName, "AnthyKanaKey")) {
-                    json_object *code = nullptr;
-                    if (isStringEquals(item, "keyName", "8") &&
-                        json_object_object_get_ex(item, "code", &code) &&
-                        json_object_is_type(code, json_type_int) &&
-                        json_object_get_int(code) == 16) {
-                        ++kana8Code16;
+                    // The JIS-kana array uses code 17 for "8", 18 for "9"
+                    // and 19 for "0"; the old data had 16, 17 and 18.
+                    if (isStringEquals(item, "keyName", "8")) {
+                        if (isCodeEquals(item, 16)) ++kana8Old;
+                        if (isCodeEquals(item, 17)) ++kana8;
+                    } else if (isStringEquals(item, "keyName", "9")) {
+                        if (isCodeEquals(item, 17)) ++kana9Old;
+                        if (isCodeEquals(item, 18)) ++kana9;
+                    } else if (isStringEquals(item, "keyName", "0")) {
+                        if (isCodeEquals(item, 18)) ++kana0Old;
+                        if (isCodeEquals(item, 19)) ++kana0;
                     }
                     if (isStringEquals(item, "upperLabel", "") &&
                         isStringEquals(item, "upperName", "")) {
@@ -862,10 +881,16 @@ int main() {
                 }
             }
         }
-        FCITX_ASSERT(wrongComma == 1);
-        FCITX_ASSERT(correctComma == 3);
-        FCITX_ASSERT(semicolonMiddle == 2);
-        FCITX_ASSERT(kana8Code16 == 2);
+        FCITX_ASSERT(commaWrong == 0);
+        FCITX_ASSERT(commaCorrect == 4); // one per layer that shows 、
+        FCITX_ASSERT(semicolonMiddle == 0);
+        FCITX_ASSERT(semicolonFull == 2); // the two Mark layers
+        FCITX_ASSERT(kana8Old == 0);
+        FCITX_ASSERT(kana9Old == 0);
+        FCITX_ASSERT(kana0Old == 0);
+        FCITX_ASSERT(kana8 == 2); // the two Kana layers
+        FCITX_ASSERT(kana9 == 2);
+        FCITX_ASSERT(kana0 == 2);
         FCITX_ASSERT(emptyUpperPair == 24);
         ++cases;
     }

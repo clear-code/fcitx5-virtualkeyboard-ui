@@ -198,12 +198,14 @@
     },
     "4",
     {
-      "class": "NumberKey",
+      "class": "AnthyMarkKey",
+      "keyName": "5",
       "zenkakuMark": "５"
     },
     "5",
     {
-      "class": "NumberKey",
+      "class": "AnthyMarkKey",
+      "keyName": "6",
       "zenkakuMark": "６"
     },
     "6"
@@ -658,7 +660,7 @@
       "c": "#cccccc",
       "t": "#000000",
       "class": "AnthyMarkKey",
-      "keyName": "period",
+      "keyName": "comma",
       "zenkakuMark": "、"
     },
     ",",
@@ -810,13 +812,13 @@
     },
     "7",
     {
-      "class": "NumberKey",
+      "class": "AnthyMarkKey",
       "keyName": "8",
       "zenkakuMark": "８"
     },
     "8",
     {
-      "class": "NumberKey",
+      "class": "AnthyMarkKey",
       "keyName": "9",
       "zenkakuMark": "９"
     },
@@ -850,7 +852,7 @@
     {
       "class": "AnthyMarkKey",
       "keyName": "semicolon",
-      "zenkakuMark": "・"
+      "zenkakuMark": "；"
     },
     ";",
     {
@@ -1033,7 +1035,7 @@
     },
     ",",
     {
-      "class": "MarkKey",
+      "class": "AnthyMarkKey",
       "keyName": "period",
       "zenkakuMark": "。"
     },
@@ -1049,13 +1051,13 @@
     {
       "c": "#cccccc",
       "t": "#000000",
-      "class": "MarkKey",
+      "class": "AnthyMarkKey",
       "keyName": "exclam",
       "zenkakuMark": "！"
     },
     "!",
     {
-      "class": "MarkKey",
+      "class": "AnthyMarkKey",
       "keyName": "question",
       "zenkakuMark": "？"
     },
@@ -1218,7 +1220,7 @@
     {
       "class": "AnthyMarkKey",
       "keyName": "semicolon",
-      "zenkakuMark": "・"
+      "zenkakuMark": "；"
     },
     ";",
     {
@@ -1378,7 +1380,7 @@
     },
     ",",
     {
-      "class": "MarkKey",
+      "class": "AnthyMarkKey",
       "keyName": "period",
       "zenkakuMark": "。"
     },
@@ -1394,13 +1396,13 @@
     {
       "c": "#cccccc",
       "t": "#000000",
-      "class": "MarkKey",
+      "class": "AnthyMarkKey",
       "keyName": "exclam",
       "zenkakuMark": "！"
     },
     "!",
     {
-      "class": "MarkKey",
+      "class": "AnthyMarkKey",
       "keyName": "question",
       "zenkakuMark": "？"
     },
@@ -1512,7 +1514,7 @@
     "や",
     {
       "class": "AnthyKanaKey",
-      "code": 16,
+      "code": 17,
       "upperLabel": "ゅ",
       "keyName": "8",
       "upperName": "parenleft",
@@ -1521,7 +1523,7 @@
     "ゆ",
     {
       "class": "AnthyKanaKey",
-      "code": 17,
+      "code": 18,
       "upperLabel": "ょ",
       "keyName": "9",
       "upperName": "parenright",
@@ -1530,7 +1532,7 @@
     "よ",
     {
       "class": "AnthyKanaKey",
-      "code": 18,
+      "code": 19,
       "upperLabel": "を",
       "keyName": "0",
       "upperName": "asciitilde",
@@ -2097,7 +2099,7 @@
     "や",
     {
       "class": "AnthyKanaKey",
-      "code": 16,
+      "code": 17,
       "upperLabel": "ゅ",
       "keyName": "8",
       "upperName": "parenleft",
@@ -2106,7 +2108,7 @@
     "ゆ",
     {
       "class": "AnthyKanaKey",
-      "code": 17,
+      "code": 18,
       "upperLabel": "ょ",
       "keyName": "9",
       "upperName": "parenright",
@@ -2115,7 +2117,7 @@
     "よ",
     {
       "class": "AnthyKanaKey",
-      "code": 18,
+      "code": 19,
       "upperLabel": "を",
       "keyName": "0",
       "upperName": "asciitilde",
