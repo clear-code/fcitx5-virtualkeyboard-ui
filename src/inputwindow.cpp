@@ -255,6 +255,8 @@ void InputWindow::setTextToLayout(
 
 void InputWindow::update(InputContext *inputContext) {
     if (parent_->suspended() || !inputContext) {
+        // Hiding the window or losing the input context stops any repeat.
+        cancelKeyRepeat();
         visible_ = false;
         return;
     }
@@ -269,6 +271,12 @@ void InputWindow::update(InputContext *inputContext) {
     // | candidate 3
     auto *instance = parent_->instance();
     auto &inputPanel = inputContext->inputPanel();
+    // Key-repeat: switching the input context is a stop point. The pressed key
+    // belongs to the previous context, and its own focus may still be there,
+    // so the identity of the current context is what decides.
+    if (inputContext != inputContext_.get()) {
+        cancelKeyRepeat();
+    }
     inputContext_ = inputContext->watch();
 
     if (hasVirtualKeyboard()) {
@@ -647,14 +655,15 @@ void InputWindow::paint(cairo_t *cr, unsigned int width, unsigned int height) {
     cairo_restore(cr);
 }
 
-void InputWindow::click(int x, int y, bool isRelease) {
+void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
     auto *inputContext = inputContext_.get();
     if (!inputContext) {
         return;
     }
 
     if (hasVirtualKeyboard())
-        keyboard_->click(inputContext, x, y, isRelease);
+        keyboard_->click(inputContext, x, y, isRelease,
+                        repeatInputAllowed() && allowRepeat);
 
     const auto candidateList = inputContext->inputPanel().candidateList();
     if (!candidateList) {
@@ -721,6 +730,12 @@ int InputWindow::highlight() const {
 }
 
 bool InputWindow::hover(int x, int y) {
+    // A pointer move outside the pressed key, including the leave event that
+    // uses (-1, -1), stops a running repeat.
+    if (hasVirtualKeyboard()) {
+        keyboard_->stopRepeatOutsidePressedKey(x, y);
+    }
+
     bool needRepaint = false;
 
     bool prevHovered = false;
@@ -749,6 +764,26 @@ bool InputWindow::hover(int x, int y) {
 
     needRepaint = needRepaint || oldHighlight != highlight();
     return needRepaint;
+}
+
+void InputWindow::setRepeatSettings(const RepeatSettings &settings) {
+    if (keyboard_) {
+        keyboard_->setRepeatSettings(settings);
+    }
+}
+
+void InputWindow::cancelKeyRepeat() {
+    if (keyboard_) {
+        keyboard_->cancelRepeat();
+    }
+}
+
+void InputWindow::touchMotion(int x, int y) {
+    // A touch that moves outside the pressed key stops its repeat, just like a
+    // pointer motion. The press itself is untouched.
+    if (hasVirtualKeyboard()) {
+        keyboard_->stopRepeatOutsidePressedKey(x, y);
+    }
 }
 
 } // namespace fcitx::virtualkeyboardui

@@ -39,6 +39,9 @@ ClassicUI::ClassicUI(Instance *instance) : instance_(instance) {
                        int screen, FocusGroup *) {
                     uis_["x11:" + name].reset(
                         new XCBUI(this, name, conn, screen));
+                    // A new UI starts with default settings: push the
+                    // configured ones immediately.
+                    updateRepeatSettings();
                 });
         xcbClosedCallback_ =
             xcbAddon->call<IXCBModule::addConnectionClosedCallback>(
@@ -57,6 +60,7 @@ ClassicUI::ClassicUI(Instance *instance) : instance_(instance) {
                     try {
                         uis_["wayland:" + name].reset(
                             new WaylandUI(this, name, display));
+                        updateRepeatSettings();
                     } catch (const std::runtime_error &) {
                     }
                 });
@@ -74,9 +78,17 @@ ClassicUI::~ClassicUI() {}
 void ClassicUI::reloadConfig() {
     readAsIni(config_, "conf/classicui.conf");
     reloadTheme();
+    updateRepeatSettings();
 }
 
 void ClassicUI::reloadTheme() { theme_.load(*config_.theme); }
+
+void ClassicUI::updateRepeatSettings() {
+    const auto settings = repeatSettings();
+    for (auto &p : uis_) {
+        p.second->setRepeatSettings(settings);
+    }
+}
 
 void ClassicUI::suspend() {
     suspended_ = true;
@@ -231,12 +243,29 @@ void ClassicUI::resume() {
         [this](Event &event) {
             auto &focusEvent =
                 static_cast<FocusGroupFocusChangedEvent &>(event);
-            if (!focusEvent.newFocus()) {
-                if (auto ui = uiForDisplay(focusEvent.group()->display())) {
+            if (auto ui = uiForDisplay(focusEvent.group()->display())) {
+                // Any focus switch inside a display stops a running repeat:
+                // the pressed key belongs to the previous input context.
+                ui->cancelKeyRepeat();
+                if (!focusEvent.newFocus()) {
                     ui->update(UserInterfaceComponent::InputPanel, nullptr);
                 }
             }
         }));
+    // Key-repeat: losing focus must stop the repeat of the pressed key.
+    // uiForEvent() cannot be used here because hasFocus() is already false
+    // when this event runs, so look the UI up by display.
+    eventHandlers_.emplace_back(instance_->watchEvent(
+        EventType::InputContextFocusOut, EventWatcherPhase::Default,
+        [this](Event &event) {
+            auto &icEvent = static_cast<InputContextEvent &>(event);
+            if (auto *ui = uiForDisplay(icEvent.inputContext()->display())) {
+                ui->cancelKeyRepeat();
+            }
+        }));
+
+    // Windows, and therefore keyboards, may have been re-created by resume().
+    updateRepeatSettings();
 }
 
 void ClassicUI::update(UserInterfaceComponent component,

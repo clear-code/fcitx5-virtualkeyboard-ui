@@ -70,27 +70,26 @@ void WaylandPointer::initPointer() {
 }
 
 void WaylandPointer::initTouch() {
+    // Only wl_touch.down names a surface. The later events of a contact go to
+    // the window recorded for it by the dispatcher, which holds every one of
+    // them as a weak reference: a notification may destroy a window, and no
+    // later use of it happens through a raw pointer.
     touch_->down().connect([this](uint32_t, uint32_t,
-                                  wayland::WlSurface *surface, int,
+                                  wayland::WlSurface *surface, int id,
                                   wl_fixed_t sx, wl_fixed_t sy) {
-        // TODO handle id for multiple touch
         auto *window = static_cast<WaylandWindow *>(surface->userData());
-        if (!window) {
-            return;
-        }
-        touchFocus_ = window->watch();
-        touchFocusX_ = wl_fixed_to_int(sx);
-        touchFocusY_ = wl_fixed_to_int(sy);
-        window->touchDown()(touchFocusX_, touchFocusY_);
+        touchDispatch_.down(window, id, wl_fixed_to_int(sx),
+                            wl_fixed_to_int(sy));
     });
-    touch_->up().connect([this](uint32_t, uint32_t, int) {
-        // TODO handle id for multiple touch
-        if (auto *window = touchFocus_.get()) {
-            window->touchUp()(touchFocusX_, touchFocusY_);
-            touchFocus_.unwatch();
-            window->leave()();
-        }
+    touch_->up().connect([this](uint32_t, uint32_t, int id) {
+        touchDispatch_.up(id);
     });
+    touch_->motion().connect(
+        [this](uint32_t, int id, wl_fixed_t sx, wl_fixed_t sy) {
+            touchDispatch_.motion(id, wl_fixed_to_int(sx),
+                                  wl_fixed_to_int(sy));
+        });
+    touch_->cancel().connect([this]() { touchDispatch_.cancel(); });
 }
 
 } // namespace fcitx::virtualkeyboardui

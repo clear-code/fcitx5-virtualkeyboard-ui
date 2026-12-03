@@ -59,10 +59,24 @@ public:
     void hide();
     bool visible() const { return visible_; }
     bool hover(int x, int y);
-    void click(int x, int y, bool isRelease = false);
+    /// A press or a release at a window position. allowRepeat is false for the
+    /// later contacts of a touch sequence: they are ordinary presses, but they
+    /// never start a key repeat.
+    void click(int x, int y, bool isRelease = false, bool allowRepeat = true);
     void wheel(bool up);
+    /// Key-repeat. Settings are pushed by ClassicUI; cancelKeyRepeat() is the
+    /// stop request from a focus or input-context change.
+    void setRepeatSettings(const RepeatSettings &settings);
+    void cancelKeyRepeat();
 
 protected:
+    /// A repeat starts only where the press/release pair and every stop path
+    /// are wired up, i.e. the Wayland input window. X11 has no button-release
+    /// handling, so it never starts one.
+    virtual bool repeatInputAllowed() const { return false; }
+    /// A touch moved over the window. Only the repeat stop path uses this.
+    void touchMotion(int x, int y);
+
     void resizeCandidates(size_t n);
     void appendText(std::string &s, PangoAttrList *attrList,
                     PangoAttrList *highlightAttrList, const Text &text);

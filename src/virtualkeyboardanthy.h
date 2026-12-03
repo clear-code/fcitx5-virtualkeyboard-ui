@@ -164,6 +164,11 @@ class AnthyKanaNumPadKey : public NumberKey {
 public:
     AnthyKanaNumPadKey(const std::string &number) : NumberKey(number) {}
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+    /// Candidate selection can change the delivered key between ticks, so a
+    /// fixed-key repeat session cannot reproduce this click().
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
 };
 
 class ZenkakuHankakuKey : public ToggleKey {

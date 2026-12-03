@@ -26,6 +26,9 @@ public:
     }
     const char* label(VirtualKeyboard *) const override { return ""; }
     void click(VirtualKeyboard *, InputContext *, bool) override {}
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
 };
 
 /*
@@ -35,6 +38,9 @@ class EmptyKey : public VirtualKey {
 public:
     const char* label(VirtualKeyboard *) const override { return ""; }
     void click(VirtualKeyboard *, InputContext *, bool) override {}
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
 };
 
 /*
@@ -138,7 +144,27 @@ public:
     const char *label() { return label_.c_str(); }
     const char *upperLabel() { return upperLabel_.c_str(); }
 
+    /// The press half of this class' delivery is a key event for one Key, so
+    /// re-running it is a valid repeated delivery. Keys without a usable
+    /// keysym are excluded by repeatDeliveredKey() and the group gate.
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::Repeatable;
+    }
+    std::optional<Key> repeatDeliveredKey(VirtualKeyboard *keyboard) const override {
+        return convert(keyboard && keyboard->isShiftOn());
+    }
+    void deliverRepeatedPress(VirtualKeyboard *keyboard,
+                             InputContext *inputContext,
+                             const Key &key) override {
+        deliverKey(keyboard, inputContext, key, false);
+    }
+
 protected:
+    /// The whole delivery of one press or release of `key`. click() and a
+    /// repeat tick share this single implementation.
+    void deliverKey(VirtualKeyboard *keyboard, InputContext *inputContext,
+                    const Key &key, bool isRelease);
+
     /// Text for display.
     const std::string label_;
     const std::string upperLabel_;
@@ -162,8 +188,33 @@ public:
     virtual const char* label(VirtualKeyboard *keyboard) const override;
     virtual void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
 
+    /// Only the "send the key event first" variant has a Key to re-deliver.
+    /// A label-only MarkKey commits text without a key event, and a withShift_
+    /// key wraps its delivery in Shift-modifier notifications: neither is
+    /// supported by the fixed-key repeat path.
+    RepeatCapability repeatCapability() const override {
+        return sendKeyEventFirst() && !withShift_ ? RepeatCapability::Repeatable
+                                                 : RepeatCapability::NotRepeatable;
+    }
+    std::optional<Key> repeatDeliveredKey(VirtualKeyboard *) const override {
+        if (!sendKeyEventFirst() || withShift_) {
+            return std::nullopt;
+        }
+        return convert(withShift_);
+    }
+    void deliverRepeatedPress(VirtualKeyboard *keyboard,
+                             InputContext *inputContext,
+                             const Key &key) override {
+        deliverKey(keyboard, inputContext, key, false);
+    }
+
 private:
     bool sendKeyEventFirst() const { return !name_.empty() || code_ != 0; }
+
+    /// The whole delivery of one press or release of `key`, shared by click()
+    /// and a repeat tick.
+    void deliverKey(VirtualKeyboard *keyboard, InputContext *inputContext,
+                    const Key &key, bool isRelease);
 
     /// Text for display, and commit-string.
     const std::string label_;
@@ -185,6 +236,27 @@ public:
     ) : KeyByNameAndCode(number, code) {}
     virtual const char* label(VirtualKeyboard *keyboard) const override;
     virtual void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+
+    /// Same shape as MarkKey: one Key, sent to the IM first. Derived classes
+    /// whose click() depends on the candidate-selection state must override
+    /// this to NotRepeatable.
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::Repeatable;
+    }
+    std::optional<Key> repeatDeliveredKey(VirtualKeyboard *) const override {
+        return convert(false);
+    }
+    void deliverRepeatedPress(VirtualKeyboard *keyboard,
+                             InputContext *inputContext,
+                             const Key &key) override {
+        deliverKey(keyboard, inputContext, key, false);
+    }
+
+private:
+    /// The whole delivery of one press or release of `key`, shared by click()
+    /// and a repeat tick.
+    void deliverKey(VirtualKeyboard *keyboard, InputContext *inputContext,
+                    const Key &key, bool isRelease);
 };
 
 class SpaceKey : public NormalKey {
@@ -250,6 +322,11 @@ public:
     }
     virtual const char* label(VirtualKeyboard *) const = 0;
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+    /// Its action is a state or layout switch, not a key delivery: a repeated
+    /// press would change state again.
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
     void fillLayout(
         VirtualKeyboard *keyboard,
         PangoLayout *layout,
@@ -279,6 +356,10 @@ public:
     }
     virtual const char *label(VirtualKeyboard *) const = 0;
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+    /// Switches an input mode: not a key delivery.
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
     void fillLayout(
         VirtualKeyboard *keyboard,
         PangoLayout *layout,
@@ -323,6 +404,10 @@ public:
     }
     const char* label(VirtualKeyboard *keyboard) const override;
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+    /// Switches the input-language group and tracks its own press state.
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
 private:
     bool pressed_ = false;
 };

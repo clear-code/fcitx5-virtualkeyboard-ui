@@ -206,6 +206,17 @@ no keycode there is nothing to send, so such an entry is rejected. A
 `code` must be an integer below 2^32. A label-only `MarkKey` must not
 carry `code` or `withShift`.
 
+For key repeat, a `MarkKey` reports repeat capability when it has a
+non-empty key name or a non-zero code, and `withShift` is false (the
+default). A code is not required when a key name is present; explicitly
+setting `withShift: false` is also allowed for event-sending forms.
+Capability alone does not enable repeat: the resulting keysym must
+belong to an enabled repeat group and pass the context gate. A
+code-only definition with no classifiable keysym therefore does not
+repeat. Label-only keys and keys with `withShift: true` do not report
+repeat capability. See "Key repeat" in the
+top-level README for settings and limitations.
+
 ### Layers and modes
 
 A mode selects a layer through `ModeSwitchKey.mode[].layer`, and the

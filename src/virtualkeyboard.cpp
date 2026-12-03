@@ -205,6 +205,8 @@ bool VirtualKeyboard::syncCustomSelection() {
         // Prepare/bind first. Publish BOTH fields before releasing old keys or
         // invoking IM callbacks. No second updateKeys on prepared candidates.
         auto old = std::move(i18nKeyboard_);
+        // Layout replacement invalidates the pressed key: stop its repeat.
+        cancelRepeat();
         pushingKey_.unwatch();
         i18nKeyboard_ = std::move(replacement->keyboard);
         selectionIdentity_ = std::move(replacement->identity);
@@ -221,6 +223,7 @@ bool VirtualKeyboard::syncCustomSelection() {
         i18nKeyboard_->type() == KeyboardType::Custom) {
         auto empty = std::make_unique<UnavailableCustomKeyboard>();
         auto old = std::move(i18nKeyboard_);
+        cancelRepeat();
         pushingKey_.unwatch();
         i18nKeyboard_ = std::move(empty);
         selectionIdentity_.reset();
@@ -238,6 +241,8 @@ bool VirtualKeyboard::syncCustomSelection() {
 void VirtualKeyboard::setI18nKeyboard(I18nKeyboard *i18nKeyboard) {
     FCITX_KEYBOARD() << "Set I18nKeyboard:" << imeNames[i18nKeyboard->type()];
     setCurrentInputMethod(imeNames[i18nKeyboard->type()]);
+    // The old keyboard's keys are deleted by this replacement.
+    cancelRepeat();
     i18nKeyboard_.reset(i18nKeyboard);
     i18nKeyboard_->updateKeys();
 }
@@ -246,6 +251,9 @@ void VirtualKeyboard::setI18nKeyboard(I18nKeyboard *i18nKeyboard) {
 void VirtualKeyboard::switchLanguage() {
     if (instance_->inputMethodManager().groupCount() < 2) return;
 
+    // Language switching rebuilds the keys and clears the Shift latch without
+    // toggleShift(): stop the repeat explicitly.
+    cancelRepeat();
     pushingKey_.unwatch();
     isShiftOn_ = false;
 
@@ -398,12 +406,21 @@ std::pair<unsigned int, unsigned int> VirtualKeyboard::size() {
     return {width, height};
 }
 
-bool VirtualKeyboard::click(InputContext *inputContext, int x, int y, bool isRelease) {
+bool VirtualKeyboard::click(InputContext *inputContext, int x, int y,
+                            bool isRelease, bool allowRepeat) {
+    // A delivery may destroy this keyboard, e.g. by rebuilding the window that
+    // owns it. Every use of this object after a delivery is guarded by this
+    // reference.
+    auto self = watch();
+
     // A release callback may rebuild the layout, including deleting itself.
     // Clear the pressed state before calling it and never reuse an earlier hit.
     const auto releasePushingKey = [this, inputContext]() {
         auto *key = pushingKey();
         pushingKey_.unwatch();
+        // Stopping the repeat and delivering the terminal release are separate
+        // actions: the stop itself sends nothing.
+        cancelRepeat();
         if (key) {
             key->click(this, inputContext, true);
         }
@@ -416,6 +433,7 @@ bool VirtualKeyboard::click(InputContext *inputContext, int x, int y, bool isRel
     }
 
     if (isRelease) {
+        cancelRepeat();
         if (pushingKey()) {
             releasePushingKey();
         } else {
@@ -425,6 +443,10 @@ bool VirtualKeyboard::click(InputContext *inputContext, int x, int y, bool isRel
     } else {
         if (pushingKey() && pushingKey() != clickedKey) {
             releasePushingKey();
+            if (!self.get()) {
+                // The release rebuilt the window, and this keyboard with it.
+                return false;
+            }
             std::tie(clickedKey, hasFound) = findClickedKey(x, y);
             if (!hasFound) {
                 return false;
@@ -433,11 +455,143 @@ bool VirtualKeyboard::click(InputContext *inputContext, int x, int y, bool isRel
         // Weak identity, not an address comparison: even a replacement allocated
         // at the same address must not become the pressed key of this event.
         auto pressed = clickedKey->watch();
+        // The press generation is taken before the first delivery. A stop
+        // request that arrives inside that delivery moves stopEpoch, and a
+        // reentrant press moves pressEpoch, so neither can be missed below.
+        const auto pressEpoch = ++pressEpoch_;
+        const auto stopEpoch = repeatEpoch_;
         clickedKey->click(this, inputContext, false);
+        // The delivery may have destroyed this keyboard, the key or the input
+        // context, switched the input context, or started another press. In
+        // every one of those cases this press gets no timer, and the pressed
+        // state is left with whoever owns it now.
+        if (!self.get() || pressEpoch != pressEpoch_ || !pressed.get() ||
+            inputContext != lastInputContext_.get()) {
+            return true;
+        }
         pushingKey_ = pressed;
+        maybeStartRepeat(pressed.get(), inputContext, allowRepeat, stopEpoch);
     }
 
     return true;
+}
+
+void VirtualKeyboard::maybeStartRepeat(VirtualKey *key,
+                                      InputContext *inputContext,
+                                      bool allowRepeat, uint64_t stopEpoch) {
+    if (!allowRepeat || repeatSettings_.rate <= 0 || !inputContext) {
+        return;
+    }
+    // A stop request that arrived while the first press was being delivered
+    // belongs to this press. Restoring the setting, the focus or the delivery
+    // state afterwards never makes the same press repeat.
+    if (stopEpoch != repeatEpoch_) {
+        return;
+    }
+    // Only the input context this keyboard is currently showing may repeat. An
+    // older context can still be alive and focused, and that is not permission.
+    if (inputContext != lastInputContext_.get()) {
+        return;
+    }
+    const auto capability = key->repeatCapability();
+    const auto deliveredKey = key->repeatDeliveredKey(this);
+    const auto group = deliveredKey ? repeatGroupOfKey(*deliveredKey)
+                                    : RepeatGroup::None;
+    const RepeatContext context{isShiftOn_};
+    if (!deliveredKey ||
+        !mayStartRepeat(capability, group, repeatSettings_, context)) {
+        return;
+    }
+
+    auto session = std::make_unique<RepeatSession>();
+    session->epoch = ++repeatEpoch_;
+    session->key = key->watch();
+    session->ic = inputContext->watch();
+    session->deliveredKey = *deliveredKey;
+    session->group = group;
+    session->timer = instance_->eventLoop().addTimeEvent(
+        CLOCK_MONOTONIC, now(CLOCK_MONOTONIC) + RepeatDelayUs,
+        RepeatTimerAccuracyUs,
+        [this, epoch = session->epoch](EventSourceTime *, uint64_t) {
+            return onRepeatTick(epoch);
+        });
+    // One-shot: every later tick re-arms from the current time, so a delayed
+    // event loop never produces a burst of catch-up deliveries.
+    session->timer->setOneShot();
+    repeat_ = std::move(session);
+}
+
+bool VirtualKeyboard::repeatStillAllowed(const RepeatSession &session) const {
+    if (repeatSettings_.rate <= 0) {
+        return false;
+    }
+    if ((repeatSettings_.groups & repeatGroupBit(session.group)) == 0) {
+        return false;
+    }
+    // The press-time Shift latch is not re-checked here: a latch change calls
+    // cancelRepeat() through toggleShift(). This is the auxiliary guard.
+    return !isShiftOn_;
+}
+
+bool VirtualKeyboard::onRepeatTick(uint64_t epoch) {
+    // The delivery below may destroy this keyboard along with the session that
+    // owns this callback, so every later use of this object is guarded.
+    auto self = watch();
+    if (!repeat_ || repeat_->epoch != epoch) {
+        // A stale generation must not reserve or stop anything for the current
+        // press.
+        return false;
+    }
+    auto *key = repeat_->key.get();
+    auto *inputContext = repeat_->ic.get();
+    if (!key || !inputContext || !inputContext->hasFocus() ||
+        inputContext != lastInputContext_.get() ||
+        !repeatStillAllowed(*repeat_)) {
+        cancelRepeat();
+        return false;
+    }
+
+    // The delivery must not read through the session: it may stop the repeat,
+    // and that destroys the session this callback is running for.
+    const Key deliveredKey = repeat_->deliveredKey;
+    key->deliverRepeatedPress(self.get(), inputContext, deliveredKey);
+
+    if (!self.get()) {
+        // The keyboard is gone with this session and its timer: there is
+        // nothing left to stop or to re-arm.
+        return false;
+    }
+    // The delivery may have changed the layout, the input context, the
+    // settings or the Shift state, or started a new press generation.
+    // Re-validate before reserving the next tick.
+    if (!repeat_ || repeat_->epoch != epoch) {
+        return false;
+    }
+    key = repeat_->key.get();
+    inputContext = repeat_->ic.get();
+    if (!key || !inputContext || !inputContext->hasFocus() ||
+        inputContext != lastInputContext_.get() ||
+        !repeatStillAllowed(*repeat_)) {
+        cancelRepeat();
+        return false;
+    }
+    auto *timer = repeat_->timer.get();
+    timer->setTime(now(timer->clock()) + repeatPeriodUs(repeatSettings_.rate));
+    timer->setOneShot();
+    return true;
+}
+
+void VirtualKeyboard::stopRepeatOutsidePressedKey(int x, int y) {
+    if (!repeat_) {
+        return;
+    }
+    // The pressed key is still the pressed key after this: only the repeat
+    // stops, and the same press never starts a new one.
+    auto *key = pushingKey();
+    if (!key || key->contains(x, y)) {
+        return;
+    }
+    cancelRepeat();
 }
 
 std::tuple<VirtualKey *, bool> VirtualKeyboard::findClickedKey(int x, int y) {

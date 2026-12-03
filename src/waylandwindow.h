@@ -9,6 +9,7 @@
 
 #include <cairo/cairo.h>
 #include "fcitx-utils/rect.h"
+#include "touchdispatcher.h"
 #include "waylandui.h"
 #include "window.h"
 #include "wl_surface.h"
@@ -44,7 +45,15 @@ public:
     auto &leave() { return leave_; }
 
     auto &touchDown() { return touchDown_; }
+    auto &extraTouchDown() { return extraTouchDown_; }
     auto &touchUp() { return touchUp_; }
+    auto &touchMotion() { return touchMotion_; }
+    auto &touchCancel() { return touchCancel_; }
+
+    /// One notification of the touch dispatcher. This is the only place the
+    /// dispatcher's decisions become the signals above, so the pairing of a
+    /// press with its release is decided in one place.
+    void notify(TouchNotify notification, int x, int y);
 
 protected:
     WaylandUI *ui_;
@@ -57,7 +66,12 @@ protected:
     Signal<void()> leave_;
 
     Signal<void(int, int)> touchDown_;
+    /// A later contact of the same touch sequence: an ordinary press that must
+    /// not start a key repeat.
+    Signal<void(int, int)> extraTouchDown_;
     Signal<void(int, int)> touchUp_;
+    Signal<void(int, int)> touchMotion_;
+    Signal<void()> touchCancel_;
 
     Rect serverAllocation_;
     Rect allocation_;

@@ -8,6 +8,7 @@
 #define _FCITX_UI_CLASSIC_VIRTUALKEYBOARD_H_
 
 #include "common.h"
+#include "keyrepeat.h"
 #include "virtualkeyboardi18n.h"
 #if USE_CUSTOM_LAYOUT
 #include "virtualkeyboardselection.h"
@@ -24,6 +25,7 @@
 #include <fcitx-utils/event.h>
 #include <fcitx-utils/trackableobject.h>
 #include "fcitx-utils/log.h"
+#include <optional>
 
 namespace fcitx {
 namespace virtualkeyboardui {
@@ -48,6 +50,21 @@ public:
     virtual const char* label(VirtualKeyboard *keyboard) const = 0;
     virtual void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) = 0;
     virtual void paintLabel(VirtualKeyboard *keyboard, cairo_t *cr, PangoLayout *layout);
+
+    /// Key-repeat capability of this class' click() implementation. The
+    /// default is Unknown, so new or undecided key classes never repeat.
+    virtual RepeatCapability repeatCapability() const {
+        return RepeatCapability::Unknown;
+    }
+    /// The key a repeat tick would re-deliver, or nothing when the press half
+    /// has no key event (for example a label-only commit key).
+    virtual std::optional<Key> repeatDeliveredKey(VirtualKeyboard *) const {
+        return std::nullopt;
+    }
+    /// Re-delivers only the press half for one repeat tick. Called after the
+    /// session has been revalidated; must not change UI state.
+    virtual void deliverRepeatedPress(VirtualKeyboard *, InputContext *,
+                                     const Key &) {}
     void paintBackground(cairo_t *cr, bool highlight);
 
     void setRegion(int x, int y) {
@@ -107,7 +124,7 @@ protected:
     bool visible_ = true;
 };
 
-class VirtualKeyboard {
+class VirtualKeyboard : public TrackableObject<VirtualKeyboard> {
 public:
     VirtualKeyboard(Instance *instance, PangoContext *pangoContext);
 #if USE_CUSTOM_LAYOUT
@@ -116,9 +133,17 @@ public:
     VirtualKeyboard &operator=(VirtualKeyboard &&) = delete;
 #endif
     void paint(cairo_t *cr, unsigned int offsetX, unsigned int offsetY);
-    bool click(InputContext *inputContext, int x, int y, bool isRelease);
+    bool click(InputContext *inputContext, int x, int y, bool isRelease,
+               bool allowRepeat = false);
     bool syncState();
     void setInputContext(InputContext *inputContext) {
+        // Switching the input context is a stop point: the pressed key belongs
+        // to the previous context, and that context may still be alive and
+        // focused. Only the context this keyboard is currently showing may
+        // keep repeating.
+        if (inputContext != lastInputContext_.get()) {
+            cancelRepeat();
+        }
         lastInputContext_ = inputContext->watch();
     }
     void switchLanguage();
@@ -159,7 +184,40 @@ public:
     unsigned int marginY() { return 6; }
     VirtualKey *pushingKey() { return pushingKey_.get(); }
     bool isShiftOn() { return isShiftOn_; }
-    void toggleShift() { isShiftOn_ = !isShiftOn_; }
+    void toggleShift() {
+        isShiftOn_ = !isShiftOn_;
+        // A delivery-state change stops a running repeat. Restoring the
+        // previous state never restarts the same press.
+        cancelRepeat();
+    }
+
+    /// Key-repeat. The configuration layer pushes validated settings; a change
+    /// stops any running repeat. rate 0 keeps the feature off and creates no
+    /// timer.
+    void setRepeatSettings(const RepeatSettings &settings) {
+        if (settings == repeatSettings_) {
+            return;
+        }
+        repeatSettings_ = settings;
+        cancelRepeat();
+    }
+    const RepeatSettings &repeatSettings() const { return repeatSettings_; }
+    /// Stops the repeat of the current press without sending any event.
+    void cancelRepeat() {
+        // A stop request does not belong to a session: it also invalidates a
+        // press whose first delivery is still running, where there is no
+        // session yet. The epoch moves first, so a callback that is already
+        // running cannot re-arm after this point.
+        ++repeatEpoch_;
+        repeat_.reset();
+    }
+    bool repeatActive() const { return static_cast<bool>(repeat_); }
+
+    /// Stops a running repeat when a pointer or a touch has moved outside the
+    /// pressed key, including a leave, which uses a position outside every
+    /// key. The pressed state itself is left untouched: the same press still
+    /// ends normally and never starts a repeat again.
+    void stopRepeatOutsidePressedKey(int x, int y);
 
     const PangoFontDescription *getFontDesc(double fontSize) {
         int size = fontSize * PANGO_SCALE;
@@ -179,8 +237,22 @@ private:
     std::map<int, UniqueCPtr<PangoFontDescription, pango_font_description_free>> fontDescMap_;
     TrackableObjectReference<InputContext> lastInputContext_;
 
+    struct RepeatSession {
+        uint64_t epoch = 0;
+        TrackableObjectReference<VirtualKey> key;
+        TrackableObjectReference<InputContext> ic;
+        Key deliveredKey;
+        RepeatGroup group = RepeatGroup::None;
+        // Declared last so the timer goes before the references it uses.
+        std::unique_ptr<EventSourceTime> timer;
+    };
+
     std::tuple<VirtualKey *, bool> findClickedKey(int x, int y);
     void paintBackground(cairo_t *cr);
+    void maybeStartRepeat(VirtualKey *key, InputContext *inputContext,
+                         bool allowRepeat, uint64_t stopEpoch);
+    bool repeatStillAllowed(const RepeatSession &session) const;
+    bool onRepeatTick(uint64_t epoch);
 #if !USE_CUSTOM_LAYOUT
     void setI18nKeyboard(I18nKeyboard *i18nKeyboard);
 #endif
@@ -200,6 +272,19 @@ private:
     // Destroy/cancel the callback before the fields it observes.
     std::unique_ptr<EventSource> selectionDefer_;
 #endif
+
+    RepeatSettings repeatSettings_;
+    /// One counter per physical press, taken before the first delivery. A
+    /// reentrant press moves it, so the outer press can see that it no longer
+    /// owns the pressed state.
+    uint64_t pressEpoch_ = 0;
+    /// One counter per stop request and per session. A session is only current
+    /// while this still has the value it was created with, so an older
+    /// callback can neither stop nor re-arm a newer generation.
+    uint64_t repeatEpoch_ = 0;
+    // Declared last: the repeat timer is released before the state its
+    // callback observes, including on owner destruction.
+    std::unique_ptr<RepeatSession> repeat_;
 };
 
 } // namespace virtualkeyboardui

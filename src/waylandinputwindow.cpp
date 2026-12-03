@@ -70,6 +70,15 @@ WaylandInputWindow::WaylandInputWindow(WaylandUI *ui)
         click(x, y, false);
         repaint();
     });
+    window_->extraTouchDown().connect([this](int x, int y) {
+        // A later contact of the same touch sequence presses as usual, but it
+        // never starts a key repeat of its own. The repeat of the first
+        // contact has already been stopped by the touchCancel notification.
+        widthAtPrevPointerEvent_ = window_->width();
+        heightAtPrevPointerEvent_ = window_->height();
+        click(x, y, false, /*allowRepeat=*/false);
+        repaint();
+    });
     window_->touchUp().connect([this](int x, int y) {
         if (hasVirtualKeyboard()) {
             // Ditto
@@ -80,6 +89,20 @@ WaylandInputWindow::WaylandInputWindow(WaylandUI *ui)
         }
         click(x, y, true);
         repaint();
+    });
+    window_->touchMotion().connect([this](int x, int y) {
+        if (hasVirtualKeyboard()) {
+            // Ditto
+            if (window_->width() != widthAtPrevPointerEvent_)
+                x += (window_->width() - widthAtPrevPointerEvent_) / 2;
+            if (window_->height() != heightAtPrevPointerEvent_)
+                y += window_->height() - heightAtPrevPointerEvent_;
+        }
+        touchMotion(x, y);
+    });
+    window_->touchCancel().connect([this]() {
+        // A cancelled touch never reaches touchUp(): stop the repeat here.
+        cancelKeyRepeat();
     });
     window_->axis().connect([this](int, int, uint32_t axis, wl_fixed_t value) {
         if (axis != WL_POINTER_AXIS_VERTICAL_SCROLL) {

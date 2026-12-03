@@ -304,6 +304,18 @@ void WaylandUI::suspend() {
 
 void WaylandUI::resume() { setupInputWindow(); }
 
+void WaylandUI::setRepeatSettings(const RepeatSettings &settings) {
+    if (inputWindow_) {
+        inputWindow_->setRepeatSettings(settings);
+    }
+}
+
+void WaylandUI::cancelKeyRepeat() {
+    if (inputWindow_) {
+        inputWindow_->cancelKeyRepeat();
+    }
+}
+
 void WaylandUI::setupInputWindow() {
     if (parent_->suspended() || inputWindow_) {
         return;
@@ -318,6 +330,8 @@ void WaylandUI::setupInputWindow() {
         return;
     }
     inputWindow_ = std::make_unique<WaylandInputWindow>(this);
+    // A new input window has a new keyboard with default settings.
+    inputWindow_->setRepeatSettings(parent_->repeatSettings());
     inputWindow_->initPanel();
     applyPendingUpdate();
 }

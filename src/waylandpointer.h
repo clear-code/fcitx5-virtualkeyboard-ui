@@ -8,6 +8,7 @@
 #define _FCITX_UI_CLASSIC_WAYLANDPOINTER_H_
 
 #include <memory>
+#include "touchdispatcher.h"
 #include "wl_pointer.h"
 #include "wl_seat.h"
 #include "wl_touch.h"
@@ -28,8 +29,9 @@ private:
     TrackableObjectReference<WaylandWindow> pointerFocus_;
     int pointerFocusX_ = 0, pointerFocusY_ = 0;
     std::unique_ptr<wayland::WlTouch> touch_;
-    TrackableObjectReference<WaylandWindow> touchFocus_;
-    int touchFocusX_ = 0, touchFocusY_ = 0;
+    /// The contacts of the current touch sequence, their windows, and the one
+    /// of them that holds the press. See TouchSequence and TouchDispatcher.
+    TouchDispatcher<WaylandWindow> touchDispatch_;
     ScopedConnection capConn_;
 };
 

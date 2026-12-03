@@ -93,8 +93,11 @@ void NormalKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, boo
         return;
     }
 
-    const auto key = convert(keyboard->isShiftOn());
+    deliverKey(keyboard, inputContext, convert(keyboard->isShiftOn()), isRelease);
+}
 
+void NormalKey::deliverKey(VirtualKeyboard *keyboard, InputContext *inputContext,
+                           const Key &key, bool isRelease) {
     if (keyboard->isShiftOn()) {
         keyboard->sendShiftModifierToIM(inputContext, false);
     }
@@ -132,12 +135,16 @@ void MarkKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, bool 
     }
     FCITX_KEYBOARD() << "MarkKey pushed: " << label(keyboard);
 
+    deliverKey(keyboard, inputContext, convert(withShift_), isRelease);
+}
+
+void MarkKey::deliverKey(VirtualKeyboard *keyboard, InputContext *inputContext,
+                         const Key &key, bool isRelease) {
     if (sendKeyEventFirst()) {
         if (withShift_) {
             keyboard->sendShiftModifierToIM(inputContext, false);
         }
 
-        const auto key = convert(withShift_);
         const bool symbolOnlyText = isSymbolOnlyTextKey(key);
         bool hasProcessedInIME = false;
         if (symbolOnlyText) {
@@ -171,7 +178,11 @@ void NumberKey::click(VirtualKeyboard *keyboard, InputContext *inputContext, boo
     }
     FCITX_KEYBOARD() << "NumberKey pushed: " << label(keyboard);
 
-    const auto key = convert(false);
+    deliverKey(keyboard, inputContext, convert(false), isRelease);
+}
+
+void NumberKey::deliverKey(VirtualKeyboard *keyboard, InputContext *inputContext,
+                           const Key &key, bool isRelease) {
     if (isSymbolOnlyTextKey(key)) {
         sendSymbolOnlyTextKey(inputContext, key, label(keyboard), isRelease);
         return;

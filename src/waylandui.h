@@ -55,6 +55,8 @@ public:
     void suspend() override;
     void resume() override;
     void setEnableTray(bool) override {}
+    void setRepeatSettings(const RepeatSettings &settings) override;
+    void cancelKeyRepeat() override;
 
     std::unique_ptr<WaylandWindow> newWindow();
 

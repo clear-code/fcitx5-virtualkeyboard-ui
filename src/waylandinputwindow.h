@@ -28,6 +28,10 @@ public:
     void repaint();
 
 private:
+    /// Repeats start only on the Wayland input window: it has the press and
+    /// release pair plus every stop path connected.
+    bool repeatInputAllowed() const override { return true; }
+
     WaylandUI *ui_;
     wl_fixed_t scroll_ = 0;
     std::unique_ptr<wayland::ZwpInputPanelSurfaceV1> panelSurface_;

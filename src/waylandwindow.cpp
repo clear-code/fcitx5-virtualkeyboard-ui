@@ -37,4 +37,27 @@ void WaylandWindow::createWindow() {
 
 void WaylandWindow::destroyWindow() { surface_.reset(); }
 
+void WaylandWindow::notify(TouchNotify notification, int x, int y) {
+    switch (notification) {
+    case TouchNotify::Down:
+        touchDown_(x, y);
+        break;
+    case TouchNotify::ExtraDown:
+        extraTouchDown_(x, y);
+        break;
+    case TouchNotify::Motion:
+        touchMotion_(x, y);
+        break;
+    case TouchNotify::Up:
+        touchUp_(x, y);
+        break;
+    case TouchNotify::Cancel:
+        touchCancel_();
+        break;
+    case TouchNotify::Leave:
+        leave_();
+        break;
+    }
+}
+
 } // namespace fcitx::virtualkeyboardui

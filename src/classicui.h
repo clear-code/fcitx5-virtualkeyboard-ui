@@ -21,6 +21,7 @@
 #include "fcitx/instance.h"
 #include "fcitx/userinterface.h"
 #include "classicui_public.h"
+#include "keyrepeat.h"
 #include "theme.h"
 #ifdef ENABLE_X11
 #include "xcb_public.h"
@@ -39,6 +40,10 @@ public:
                         InputContext *inputContext) = 0;
     virtual void updateCursor(InputContext *) {}
     virtual void updateCurrentInputMethod(InputContext *) {}
+    /// Key-repeat: settings pushed from the configuration, and an unconditional
+    /// stop request (focus loss or input-context switch). Default no-op.
+    virtual void setRepeatSettings(const RepeatSettings &) {}
+    virtual void cancelKeyRepeat() {}
     virtual void suspend() = 0;
     virtual void resume() {}
     virtual void setEnableTray(bool) = 0;
@@ -131,7 +136,14 @@ FCITX_CONFIGURATION(
                "configuration needs to support this to use this feature.")}};
     Option<std::string, NotEmpty, DefaultMarshaller<std::string>,
            ThemeAnnotation>
-        theme{this, "Theme", _("Theme"), "default"};);
+        theme{this, "Theme", _("Theme"), "default"};
+    /// Key repeat is disabled by default. RepeatRate is repeats per second;
+    /// RepeatGroups lists Delete, Cursor, Text or Composition by name.
+    /// Validation is handled in keyrepeat.cpp, not by the configuration system.
+    Option<int> repeatRate{this, "RepeatRate", _("Key Repeat Rate (0=off)"),
+                           0};
+    Option<std::vector<std::string>> repeatGroups{
+        this, "RepeatGroups", _("Key Repeat Groups"), {}};);
 
 class ClassicUI final : public UserInterface {
 public:
@@ -147,6 +159,7 @@ public:
         config_.load(config, true);
         safeSaveAsIni(config_, "conf/classicui.conf");
         reloadTheme();
+        updateRepeatSettings();
     }
     const Configuration *getSubConfig(const std::string &path) const override;
     void setSubConfig(const std::string &path,
@@ -165,6 +178,12 @@ public:
                                          unsigned int size);
     bool preferTextIcon() const;
     bool showLayoutNameInIcon() const;
+    /// Validated key-repeat settings from the configuration. A UI or an input
+    /// window that is created later asks for this itself.
+    RepeatSettings repeatSettings() const {
+        return sanitizeRepeatSettings(*config_.repeatRate,
+                                      repeatGroupsFromNames(*config_.repeatGroups));
+    }
 
 private:
     FCITX_ADDON_DEPENDENCY_LOADER(notificationitem, instance_->addonManager());
@@ -176,6 +195,9 @@ private:
     UIInterface *uiForInputContext(InputContext *inputContext);
     UIInterface *uiForDisplay(const std::string &display);
     void reloadTheme();
+    /// Validates the key-repeat options and pushes them to every UI. Called
+    /// after the configuration changes and after a UI (re)creates its windows.
+    void updateRepeatSettings();
 
 #ifdef ENABLE_X11
     std::unique_ptr<HandlerTableEntry<XCBConnectionCreated>>

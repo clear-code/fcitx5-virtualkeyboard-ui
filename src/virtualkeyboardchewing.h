@@ -87,6 +87,11 @@ class ChewingNumPadKey : public NumberKey {
 public:
     ChewingNumPadKey(const std::string &number) : NumberKey(number) {}
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+    /// Candidate selection can change the delivered key between ticks, so a
+    /// fixed-key repeat session cannot reproduce this click().
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
 };
 
 class ChewingEnterKey : public EnterKey {
@@ -96,6 +101,11 @@ public:
     }
     const char* label(VirtualKeyboard *keyboard) const override;
     void click(VirtualKeyboard *keyboard, InputContext *inputContext, bool isRelease) override;
+    /// Sends Up while selecting candidates and Return otherwise, so the
+    /// delivered key is not fixed for one repeat session.
+    RepeatCapability repeatCapability() const override {
+        return RepeatCapability::NotRepeatable;
+    }
 
 private:
     typedef EnterKey super;

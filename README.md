@@ -94,6 +94,56 @@ list, the example config and the current constraints. A `layouts.conf`
 selection uses a Custom `.ext.json` file and does not select a standard
 language JSON.
 
+## Key repeat
+
+Hold a key to repeat it after a 400 ms delay. This feature is disabled
+by default. To enable deletion, cursor movement and text repetition,
+add the following to `~/.config/fcitx5/conf/classicui.conf` and restart
+Fcitx:
+
+```ini
+RepeatRate=40
+
+[RepeatGroups]
+0=Delete
+1=Cursor
+2=Text
+```
+
+`RepeatRate` is repeats per second (maximum 100); set it to `0` to
+disable repeat. List the desired group names in `[RepeatGroups]`, using
+consecutive entries starting at `0`:
+
+| Group | Keys |
+| --- | --- |
+| Delete | Backspace, Delete |
+| Cursor | Arrow keys, Home, End, Page Up, Page Down |
+| Text | Letters, digits, punctuation |
+| Composition | Space, Enter (not runtime-tested) |
+
+For deletion only, keep just `0=Delete`. An empty list enables no
+groups. Names are case-sensitive; order and duplicates do not affect
+the selected groups. Unknown names are ignored with a warning. Not all
+layout-specific keys support repetition. Shift and layout/language
+switch keys do not repeat.
+
+Release the key or move outside it to stop. Leaving the panel,
+switching focus or hiding the panel also cancels repeat. Press again
+to start a new repeat; returning to the key does not resume it.
+
+Limitations:
+
+- Available only when the keyboard is displayed using Wayland, not X11.
+- Repeat does not start while the on-screen Shift latch is on.
+- The 400 ms delay is fixed; desktop repeat settings are not used.
+- Runtime checks used a virtual mouse with Weston 13 and Fcitx 5.1.6
+  and 5.1.24. Real touch/mouse input, other clients and many IM-specific
+  interactions remain unverified.
+- With Shift latched, Backspace can still delete extra committed text;
+  disabling repeat does not fix this existing issue. In weston-editor,
+  the first Left-arrow press did not move the cursor in the tests; the
+  cause is unresolved.
+
 ## Example Configuration
 
 `~/.config/fcitx5/profile`

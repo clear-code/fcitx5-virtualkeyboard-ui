@@ -18,7 +18,8 @@ set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardchewing
     testkeyboardanthy
     testkeyboardanthydata
-    testkeyboardsymboldelivery)
+    testkeyboardsymboldelivery
+    testkeyboardrepeat)
 
 # Link closure of the loader: the key classes it instantiates and the
 # VirtualKeyboard/I18nKeyboard types those classes refer to.
@@ -32,6 +33,7 @@ set(VIRTUALKEYBOARD_LAYOUT_SRC
     ../src/virtualkeyboardrussian.cpp
     ../src/virtualkeyboardus.cpp
     ../src/virtualkeygeneral.cpp
+    ../src/keyrepeat.cpp
     testkeyboardutils.cpp)
 
 foreach(TESTCASE ${VIRTUALKEYBOARD_LAYOUT_TEST})
@@ -95,3 +97,7 @@ set_tests_properties(testkeyboardanthydata PROPERTIES TIMEOUT 30)
 # forks with alarm(5) for its bounded case.
 set_tests_properties(testkeyboardanthy PROPERTIES TIMEOUT 30)
 set_tests_properties(testkeyboardsymboldelivery PROPERTIES TIMEOUT 30)
+# The key-repeat cases drive one-shot timers through a bounded exec(). Each
+# case still bounds itself with alarm(5); this bounds the whole list, which is
+# longer than one case because the stop paths repeat their fixture per request.
+set_tests_properties(testkeyboardrepeat PROPERTIES TIMEOUT 90)
