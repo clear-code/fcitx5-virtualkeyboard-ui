@@ -39,6 +39,13 @@ Optionally Fcitx5's inputmethod addons listed above are also required to support
 In Yocto environment, you can use [meta-inputmethod](https://gitlab.com/clear-code/meta-inputmethod) to install these prerequisites.
 The yocto recipe for fcitx5-virtualkeyboard-ui itself isn's published. If you need it, please contact us.
 
+## Preedit display
+
+The keyboard shows preedit text by default, including when the input method
+sends it to the application. Application-side preedit is left unchanged.
+Set `ShowPreedit=False` in `conf/classicui.conf` under the Fcitx5 configuration
+directory to hide preedit on the keyboard only. Candidates remain visible.
+
 ## How to build
 
 ```console

@@ -94,6 +94,8 @@ FCITX_CONFIGURATION(
     ClassicUIConfig,
     Option<bool> verticalCandidateList{this, "Vertical Candidate List",
                                        _("Vertical Candidate List"), false};
+    Option<bool> showPreedit{this, "ShowPreedit",
+                             _("Show preedit in virtual keyboard"), true};
     Option<bool> perScreenDPI{this, "PerScreenDPI", _("Use Per Screen DPI"),
                               true};
     Option<bool> useWheelForPaging{

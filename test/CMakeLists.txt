@@ -1,5 +1,9 @@
 # Headless loader, Custom, click and selection tests. No window, theme or UI
 # addon factory is linked here.
+add_executable(testpreedittext testpreedittext.cpp)
+target_link_libraries(testpreedittext Fcitx5::Core)
+add_test(NAME testpreedittext COMMAND testpreedittext)
+
 set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardlayout
     testkeyboardmetadata

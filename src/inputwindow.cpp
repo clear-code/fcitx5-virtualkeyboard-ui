@@ -16,6 +16,7 @@
 #include "fcitx/instance.h"
 #include "fcitx/misc_p.h"
 #include "classicui.h"
+#include "preedittext.h"
 
 namespace fcitx::virtualkeyboardui {
 
@@ -285,7 +286,8 @@ void InputWindow::update(InputContext *inputContext) {
     }
 
     cursor_ = -1;
-    auto preedit = instance->outputFilter(inputContext, inputPanel.preedit());
+    auto preedit = instance->outputFilter(
+        inputContext, keyboardPreedit(inputPanel, *parent_->config().showPreedit));
     auto auxUp = instance->outputFilter(inputContext, inputPanel.auxUp());
     pango_layout_set_single_paragraph_mode(upperLayout_.get(), true);
     setTextToLayout(inputContext, upperLayout_.get(), nullptr, nullptr,
