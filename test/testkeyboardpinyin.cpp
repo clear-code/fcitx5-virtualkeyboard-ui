@@ -1017,7 +1017,9 @@ void checkOwnershipDestructionOrder(Fixture &fx) {
 void checkPinyinImSelection(Fixture &fx) {
     auto vk = fx.keyboard();
     auto *keyboard = fx.pinyin(*vk);
-    FCITX_ASSERT(!strcmp(keyboard->label(), "CH"));
+    FCITX_ASSERT(!strcmp(keyboard->label(), "CN"));
+    LanguageSwitchKey languageKey;
+    FCITX_ASSERT(!strcmp(languageKey.label(vk.get()), "CN"));
     FCITX_ASSERT(keyboard->languageCode() == "zh_CN");
     FCITX_ASSERT(vk->languageCode() == "zh_CN");
     ++cases;
