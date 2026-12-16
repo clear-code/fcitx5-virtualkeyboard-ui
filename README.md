@@ -9,7 +9,7 @@ On X11, it partially works but not yet perfect, need further work.
 Currently following languages/layouts are supported:
 
 * English (using keyboard-us)
-* Japanese (using fcitx5-anthy)
+* Japanese (using fcitx5-anthy or fcitx5-mozc)
 * Korean (using fcitx5-hangul)
 * Rusian (using keyboard-ru)
 * Simplified Chinese (using fcitx5-chinese-addons)
@@ -72,9 +72,23 @@ They do not establish runtime success for all six language JSON layouts.
 Russian, Korean, Pinyin and Chewing with their real input methods remain
 unverified. The checks used X11 OFF and Wayland ON. RZ/G2L remains
 unverified.
-The current candidate has not itself been built or runtime-loaded; the
-runtime checks above used an earlier candidate. Real devices, real touch,
-real mouse input and physical keys are not verified.
+The current candidate was built and runtime-loaded against Fcitx5 5.1.14 on
+the same PC setup, with `ENABLE_CUSTOM_LAYOUT` both OFF and ON, and with the
+Mozc add-on (3.35.6354) installed. Selecting `mozc` keeps the Japanese
+on-screen keyboard instead of falling back to `keyboard-us`: romaji keys
+produce a kana preedit, Space converts, a second Space opens the candidate
+list in the input panel, clicking a candidate selects it and Enter commits the
+word to the application. Backspace, the mark keys, Shift, holding a cursor
+key, a language group round trip, an input-method deactivate/activate cycle and
+a focus move to another text field were checked in the same run, in both
+builds. The Anthy keyboard was re-checked in both builds with no new
+regression. Like the Anthy keyboard, the Mozc keyboard offers no Escape key,
+so cancelling a conversion is done with Backspace.
+
+The unit tests are only built when `ENABLE_CUSTOM_LAYOUT` and `BUILD_TESTING`
+are both set, so the OFF configuration is build-verified and runtime-checked
+rather than unit-tested. Real devices, real touch, real mouse input and
+physical keys are not verified.
 
 X11 support was only build-verified: with `ENABLE_X11=ON` the module compiled
 and linked against the Fcitx5 5.1.6 / 5.1.24 public headers (this requires the
@@ -100,6 +114,14 @@ Custom layouts are a separate path, selected explicitly through
 list, the example config and the current constraints. A `layouts.conf`
 selection uses a Custom `.ext.json` file and does not select a standard
 language JSON.
+
+The Mozc keyboard is not part of either JSON path. The Mozc add-on registers
+no user interface action and exposes no typing method or composition mode for
+the UI to read, so `MozcKeyboard` keeps no input-method state and uses one
+built-in array in both builds. No Mozc layout file is installed, and `ja.json`
+is not reused for Mozc: that file describes the Anthy keyboard's own layers
+and its `Anthy*` key classes read Anthy state that Mozc does not have. A Mozc
+layout file would need a Mozc state model first.
 
 ## Key repeat
 
