@@ -9,6 +9,7 @@
 #include "virtualkeyboard.h"
 #include "virtualkeyboardus.h"
 #include "virtualkeyboardanthy.h"
+#include "virtualkeyboardmozc.h"
 #include "virtualkeyboardpinyin.h"
 #include "virtualkeyboardrussian.h"
 #include "virtualkeyboardhangul.h"
@@ -23,6 +24,8 @@ std::tuple<I18nKeyboard *, bool> I18nKeyboardSelector::selectByType(KeyboardType
         return {new UsKeyboard(), true};
     case KeyboardType::Anthy:
         return {new AnthyKeyboard(), true};
+    case KeyboardType::Mozc:
+        return {new MozcKeyboard(), true};
     case KeyboardType::Pinyin:
         return {new PinyinKeyboard(), true};
     case KeyboardType::Russian:
