@@ -11,12 +11,7 @@ namespace fcitx::virtualkeyboardui {
 
 namespace {
 
-/// The names the Mozc add-on registers its composition-mode actions under
-/// (its kPropCompositionModes). They are only a way to reach the actions:
-/// the add-on builds them in the order of its mode enum but registers them
-/// against that name array, and the two orders differ for the alpha modes,
-/// so a name does not say which mode its action changes. What does is the
-/// icon, which each action sets from the mode it sends.
+// Match by icon: some Mozc versions swap the alpha-mode registration names.
 const char *const modeActionNames[] = {
     "mozc-mode-direct", "mozc-mode-hiragana", "mozc-mode-katakana_full",
     "mozc-mode-alpha_half", "mozc-mode-alpha_full", "mozc-mode-katakana_half",
@@ -28,16 +23,7 @@ struct MozcMode {
     const char *modeIcon;
 };
 
-/// The typing modes a touch user can pick. The icon identifies the mode: it
-/// is the one the Mozc add-on sets on the action of that mode, whatever name
-/// that action happens to be registered under. The two six-character labels
-/// get the wider keys so that they fit at the normal font size.
-///
-/// Direct is left out: Mozc reports Direct for an input context that is not
-/// using an input method at all (its GET_STATUS answer says the session is
-/// not activated), not for a Japanese typing mode a user switches to.
-/// Showing it would offer a state this keyboard cannot leave again by
-/// typing, and the Mozc tool menu already carries it.
+// Omit Direct: it can represent an inactive input-method session.
 const MozcMode modeKeys[] = {
     {"ひらがな", 2.0, "fcitx_mozc_hiragana"},
     {"全角カタカナ", 2.5, "fcitx_mozc_katakana_full"},
@@ -46,10 +32,6 @@ const MozcMode modeKeys[] = {
     {"全角英数", 2.0, "fcitx_mozc_alpha_full"},
 };
 
-/// The registered action that changes this mode, or null. Only a checkable
-/// action can be a mode action, and its icon names the mode it sends. The
-/// input context is only passed through to the action; Mozc's mode actions
-/// answer the same without one.
 Action *findModeAction(VirtualKeyboard *keyboard, InputContext *inputContext,
                        const char *modeIcon) {
     for (const auto *name : modeActionNames) {
@@ -62,12 +44,7 @@ Action *findModeAction(VirtualKeyboard *keyboard, InputContext *inputContext,
     return nullptr;
 }
 
-/// The action and the input context to read or change a Mozc mode with, or a
-/// null pair when that state does not apply: this is not the keyboard being
-/// shown, there is no context, the context is served by another input method,
-/// or Mozc registered no action for that mode. Reading the state of another
-/// input method would show a mode that is not in use, and calling its action
-/// would change a state this keyboard does not display.
+// Registered actions are global; only use them for the displayed Mozc context.
 std::pair<Action *, InputContext *> modeTarget(VirtualKeyboard *keyboard,
                                                const char *modeIcon) {
     if (keyboard->i18nKeyboard()->type() != KeyboardType::Mozc) {
@@ -93,9 +70,7 @@ void MozcModeKey::toggle(VirtualKeyboard *keyboard, InputContext *) {
         return;
     }
     action->activate(inputContext);
-    // Mozc reports the new mode to the status area, which the Wayland UI
-    // ignores, and a mode change leaves the preedit alone, so the input panel
-    // is asked to repaint here. Same as the Anthy mode keys.
+    // Mode changes need not update preedit; request an input-panel repaint.
     keyboard->updateInputPanel();
 }
 
@@ -108,8 +83,6 @@ bool MozcModeKey::isOn(VirtualKeyboard *keyboard) {
 }
 
 MozcKeyboard::~MozcKeyboard() {
-    // The observed actions outlive this keyboard whenever the Mozc add-on
-    // stays loaded, so the connections have to go with it.
     detachModeActions();
 }
 
@@ -121,9 +94,7 @@ void MozcKeyboard::syncState(VirtualKeyboard *keyboard,
                              const std::string &currentInputMethodName) {
     I18nKeyboard::syncState(keyboard, currentInputMethodName);
     attachModeActions(keyboard);
-    // The keys are first built without a keyboard to ask, and the Mozc add-on
-    // may be loaded or unloaded later. Rebuild only when that changes whether
-    // the row exists at all; the state of each key is read while drawing.
+    // Rebuild only when row availability changes; draw reads the current mode.
     if (modeRowAvailable() != modeRowBuilt_) {
         updateKeys();
     }
@@ -137,22 +108,16 @@ void MozcKeyboard::attachModeActions(VirtualKeyboard *keyboard) {
     if (keyboard_ == keyboard && actions == connectedActions_) {
         return;
     }
-    // The objects to observe changed: this keyboard is a new one, or the Mozc
-    // add-on was unloaded and loaded again and registered new actions. Old
-    // connections would report state that this keyboard does not show.
     detachModeActions();
     keyboard_ = keyboard;
     connectedActions_ = actions;
     for (auto *action : actions) {
-        // A default connection keeps this vector in step with the actions, so
-        // that an index means the same mode in both.
+        // Keep connection indices aligned with actions, including missing ones.
         modeActionConnections_.emplace_back();
         if (!action) {
             continue;
         }
-        // Mozc emits Action::Update for its mode actions whenever the
-        // composition mode changes, including a change made by a physical key
-        // or by another input context.
+        // Mozc reports external mode changes through status-area actions.
         modeActionConnections_.back() = action->connect<Action::Update>(
             [this, keyboard](InputContext *inputContext) {
                 modeActionUpdated(keyboard, inputContext);
@@ -171,7 +136,6 @@ void MozcKeyboard::detachModeActions() {
 
 void MozcKeyboard::modeActionUpdated(VirtualKeyboard *keyboard,
                                      InputContext *inputContext) {
-    // Only the context whose keyboard is being drawn can be repainted.
     if (!inputContext || inputContext != keyboard->currentInputContext()) {
         return;
     }
@@ -179,7 +143,6 @@ void MozcKeyboard::modeActionUpdated(VirtualKeyboard *keyboard,
 }
 
 bool MozcKeyboard::modeRowAvailable() const {
-    // The actions are looked up by attachModeActions(), which runs here first.
     if (connectedActions_.empty()) {
         return false;
     }
@@ -191,24 +154,8 @@ bool MozcKeyboard::modeRowAvailable() const {
     return true;
 }
 
-/*
- * The key array is the same in both ENABLE_CUSTOM_LAYOUT builds. The standard
- * ja.json describes the Anthy keyboard's own state (numpad mode,
- * zenkaku/hankaku, typing method and input mode) and wires the Anthy* key
- * classes, which read AnthyKeyboard state that Mozc does not have. Its layers
- * are therefore not reused here, and no Mozc layout file is installed: a
- * Mozc-specific layout data file would need its own state model first.
- *
- * The mark keys send their ordinary key name and let Mozc translate them
- * (Mozc's Japanese keymaps map "," to "、", "." to "。" and so on in the
- * default Hiragana mode). A mark key whose key event Mozc does not handle
- * commits its label instead, which is the existing MarkKey behaviour.
- *
- * The mode row comes first on purpose. The input panel surface keeps the
- * position it had when it was first mapped and grows downwards as candidates
- * appear, so the bottom rows are the ones that can leave the screen; a mode
- * the user has to reach stays at the top.
- */
+// Use built-in keys: ja.json requires Anthy-specific state and key classes.
+// Keep mode controls at the top to avoid clipping on fixed-origin panels.
 void MozcKeyboard::setTextKeys() {
     keys_.clear();
     modeRowBuilt_ = false;
@@ -265,9 +212,7 @@ void MozcKeyboard::setTextKeys() {
     keys_.emplace_back(new LeftKey());
     keys_.emplace_back(new DownKey());
     keys_.emplace_back(new RightKey());
-    // The last key of the last row gets no line break: VirtualKeyboard::size()
-    // counts one more row than the array has whenever a trailing break is set,
-    // and the extra empty row makes the window 50px taller.
+    // A trailing line break would add an empty row to VirtualKeyboard::size().
     keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(2.0);
 }
 

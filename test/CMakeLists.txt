@@ -89,8 +89,7 @@ target_compile_definitions(testkeyboardanthydata PRIVATE
 # through the temporary PkgData environment.
 target_compile_definitions(testkeyboardanthy PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
-# The Mozc connection test reads the same bundled ja data to prove that the
-# Mozc keyboard does not adopt it.
+# Verify that Mozc does not adopt the Anthy layout.
 target_compile_definitions(testkeyboardmozc PRIVATE
     VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
 # The fetch-bound cases fork with alarm(5); ctest must not wait forever if a
@@ -106,8 +105,6 @@ set_tests_properties(testkeyboardanthydata PROPERTIES TIMEOUT 30)
 # The Anthy connection test fetches and adopts all six real ja layers and
 # forks with alarm(5) for its bounded case.
 set_tests_properties(testkeyboardanthy PROPERTIES TIMEOUT 30)
-# The Mozc connection test builds a real Instance and IM group per case like
-# the other connection tests, so it is bounded the same way.
 set_tests_properties(testkeyboardmozc PROPERTIES TIMEOUT 30)
 set_tests_properties(testkeyboardsymboldelivery PROPERTIES TIMEOUT 30)
 # The key-repeat cases drive one-shot timers through a bounded exec(). Each

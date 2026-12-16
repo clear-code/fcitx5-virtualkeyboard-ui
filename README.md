@@ -72,46 +72,20 @@ They do not establish runtime success for all six language JSON layouts.
 Russian, Korean, Pinyin and Chewing with their real input methods remain
 unverified. The checks used X11 OFF and Wayland ON. RZ/G2L remains
 unverified.
-The current candidate was built and runtime-loaded against Fcitx5 5.1.14 on
-the same PC setup, with `ENABLE_CUSTOM_LAYOUT` both OFF and ON, and with the
-Mozc add-on (3.35.6354) installed. Selecting `mozc` keeps the Japanese
-on-screen keyboard instead of falling back to `keyboard-us`: romaji keys
-produce a kana preedit, Space converts, a second Space opens the candidate
-list in the input panel, clicking a candidate selects it and Enter commits the
-word to the application. Backspace, the mark keys, Shift, holding a cursor
-key, a language group round trip, an input-method deactivate/activate cycle and
-a focus move to another text field were checked in the same run, in both
-builds. The Anthy keyboard was re-checked in both builds with no new
-regression. Like the Anthy keyboard, the Mozc keyboard offers no Escape key,
-so cancelling a conversion is done with Backspace.
-The character-type mode row was checked in the same setup, in a run that
-used a temporary HOME and XDG directories, a private session bus and a
-display of its own. Tracing the file opens of that run showed Mozc using
-only that HOME for its settings and dictionaries, with no access to the
-real HOME's .mozc. Anthy is not isolated that way: libanthydic builds its
-path from the passwd entry rather than from $HOME, so the Anthy keyboard
-read the real HOME's .anthy. Only reads of those files were observed and
-no writes, so the Anthy learning state was not isolated. Clicking a mode
-key makes it the highlighted one, and typing
-`n a` and Enter produces the character for that mode in the application
-(ひらがな な, 全角カタカナ ナ, 半角カタカナ ﾅ, 半角英数 na, 全角英数 ｎａ). The
-row disappears while another input method is selected and is rebuilt when
-Mozc is selected again. The display also follows a mode that the engine
-changed by itself: with nothing typed, Shift+Muhenkan (ToggleAlphanumericMode
-in ms-ime, Mozc's default keymap for Linux) changed the mode and the row
-showed it without a click. Muhenkan while typing converts the text being
-typed without changing the mode, and F10 converts it to half-width
-alphanumeric; both match that keymap. Once, an empty Muhenkan was consumed
-without a mode change after an earlier F10 conversion, which looks like
-Mozc's own conversion history rather than this keyboard. The mode actions are
-matched by icon, not by registration name: Mozc registers its two
-alphanumeric mode actions in an order that does not match its own mode enum,
-so the names of those two are swapped upstream. The typing-method switch
-(romaji versus kana input) is not offered. The Anthy keyboard was re-checked
-in that same run, in both builds and against the module built before
-this change, and the input mode cycle, the romaji and kana layouts, the
-zenkaku/hankaku key, the symbol keys, Backspace and Shift gave the same
-results in all three.
+
+With Fcitx5 5.1.14 and Mozc 3.35.6354, both custom-layout builds were checked
+on a PC with Xvfb, Weston 13 and a virtual mouse. Checks covered romaji input,
+conversion, candidate clicks, commit, Backspace, symbols, Shift, cursor repeat,
+IM switching and focus changes within an application. The five character-type
+modes produced the expected text, and their selection display followed external
+mode changes. Anthy regression checks matched the pre-change module in both
+builds. Application restart and Mozc addon unload/reload remain unverified.
+
+The mode tests used a temporary HOME and XDG directories, a private session
+bus and a separate display. File tracing showed no access to the real HOME's
+`.mozc`. Anthy's libanthydic used the passwd home instead of `$HOME` and read
+the real HOME's `.anthy`; no writes were observed in the traced run. Anthy's
+learning state was therefore not fully isolated.
 
 The unit tests are only built when `ENABLE_CUSTOM_LAYOUT` and `BUILD_TESTING`
 are both set, so the OFF configuration is build-verified and runtime-checked
@@ -143,19 +117,12 @@ list, the example config and the current constraints. A `layouts.conf`
 selection uses a Custom `.ext.json` file and does not select a standard
 language JSON.
 
-The Mozc keyboard is not part of either JSON path. The Mozc add-on registers
-checkable composition-mode actions in the user interface manager, under its
-input method action. `MozcKeyboard` looks those actions up and builds the mode
-row only when all five are present; each key's on-state is read from the
-action while drawing and a click activates the action, so the keyboard keeps
-no cached mode state. The actions are matched by icon and checkability rather
-than by registration name, because Mozc registers its two alphanumeric mode
-actions in an order that does not match its own mode enum. `MozcKeyboard`
-still uses one built-in array in both builds. No Mozc layout file is
-installed, and `ja.json` is not reused for Mozc: that file describes the
-Anthy keyboard's own layers and its `Anthy*` key classes read Anthy state
-that Mozc does not have. A Mozc layout file would need a Mozc state model
-first.
+Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
+requires Anthy-specific state and key classes. A mode row is available when
+the addon exposes all five character-type actions: hiragana, full/half-width
+katakana and full/half-width alphanumeric. Romaji/kana typing-method switching
+is not supported. Like the Anthy keyboard, it has no Escape key; use Backspace
+to cancel a conversion.
 
 ## Key repeat
 
