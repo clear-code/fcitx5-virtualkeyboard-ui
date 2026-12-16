@@ -84,6 +84,29 @@ a focus move to another text field were checked in the same run, in both
 builds. The Anthy keyboard was re-checked in both builds with no new
 regression. Like the Anthy keyboard, the Mozc keyboard offers no Escape key,
 so cancelling a conversion is done with Backspace.
+The character-type mode row was checked in the same setup, in a run that
+used a temporary HOME and XDG directories, a private session bus and a
+display of its own, so it read neither the desktop session's settings nor its
+dictionaries. Clicking a mode key makes it the highlighted one, and typing
+`n a` and Enter produces the character for that mode in the application
+(ひらがな な, 全角カタカナ ナ, 半角カタカナ ﾅ, 半角英数 na, 全角英数 ｎａ). The
+row disappears while another input method is selected and is rebuilt when
+Mozc is selected again. The display also follows a mode that the engine
+changed by itself: with nothing typed, Shift+Muhenkan (ToggleAlphanumericMode
+in ms-ime, Mozc's default keymap for Linux) changed the mode and the row
+showed it without a click. Muhenkan while typing converts the text being
+typed without changing the mode, and F10 converts it to half-width
+alphanumeric; both match that keymap. Once, an empty Muhenkan was consumed
+without a mode change after an earlier F10 conversion, which looks like
+Mozc's own conversion history rather than this keyboard. The mode actions are
+matched by icon, not by registration name: Mozc registers its two
+alphanumeric mode actions in an order that does not match its own mode enum,
+so the names of those two are swapped upstream. The typing-method switch
+(romaji versus kana input) is not offered. The Anthy keyboard was re-checked
+in that same isolated run, in both builds and against the module built before
+this change, and the input mode cycle, the romaji and kana layouts, the
+zenkaku/hankaku key, the symbol keys, Backspace and Shift gave the same
+results in all three.
 
 The unit tests are only built when `ENABLE_CUSTOM_LAYOUT` and `BUILD_TESTING`
 are both set, so the OFF configuration is build-verified and runtime-checked
@@ -116,12 +139,18 @@ selection uses a Custom `.ext.json` file and does not select a standard
 language JSON.
 
 The Mozc keyboard is not part of either JSON path. The Mozc add-on registers
-no user interface action and exposes no typing method or composition mode for
-the UI to read, so `MozcKeyboard` keeps no input-method state and uses one
-built-in array in both builds. No Mozc layout file is installed, and `ja.json`
-is not reused for Mozc: that file describes the Anthy keyboard's own layers
-and its `Anthy*` key classes read Anthy state that Mozc does not have. A Mozc
-layout file would need a Mozc state model first.
+checkable composition-mode actions in the user interface manager, under its
+input method action. `MozcKeyboard` looks those actions up and builds the mode
+row only when all five are present; each key's on-state is read from the
+action while drawing and a click activates the action, so the keyboard keeps
+no cached mode state. The actions are matched by icon and checkability rather
+than by registration name, because Mozc registers its two alphanumeric mode
+actions in an order that does not match its own mode enum. `MozcKeyboard`
+still uses one built-in array in both builds. No Mozc layout file is
+installed, and `ja.json` is not reused for Mozc: that file describes the
+Anthy keyboard's own layers and its `Anthy*` key classes read Anthy state
+that Mozc does not have. A Mozc layout file would need a Mozc state model
+first.
 
 ## Key repeat
 
