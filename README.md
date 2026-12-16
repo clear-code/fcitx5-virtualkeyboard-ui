@@ -86,8 +86,13 @@ regression. Like the Anthy keyboard, the Mozc keyboard offers no Escape key,
 so cancelling a conversion is done with Backspace.
 The character-type mode row was checked in the same setup, in a run that
 used a temporary HOME and XDG directories, a private session bus and a
-display of its own, so it read neither the desktop session's settings nor its
-dictionaries. Clicking a mode key makes it the highlighted one, and typing
+display of its own. Tracing the file opens of that run showed Mozc using
+only that HOME for its settings and dictionaries, with no access to the
+real HOME's .mozc. Anthy is not isolated that way: libanthydic builds its
+path from the passwd entry rather than from $HOME, so the Anthy keyboard
+read the real HOME's .anthy. Only reads of those files were observed and
+no writes, so the Anthy learning state was not isolated. Clicking a mode
+key makes it the highlighted one, and typing
 `n a` and Enter produces the character for that mode in the application
 (ひらがな な, 全角カタカナ ナ, 半角カタカナ ﾅ, 半角英数 na, 全角英数 ｎａ). The
 row disappears while another input method is selected and is rebuilt when
@@ -103,7 +108,7 @@ matched by icon, not by registration name: Mozc registers its two
 alphanumeric mode actions in an order that does not match its own mode enum,
 so the names of those two are swapped upstream. The typing-method switch
 (romaji versus kana input) is not offered. The Anthy keyboard was re-checked
-in that same isolated run, in both builds and against the module built before
+in that same run, in both builds and against the module built before
 this change, and the input mode cycle, the romaji and kana layouts, the
 zenkaku/hankaku key, the symbol keys, Backspace and Shift gave the same
 results in all three.
