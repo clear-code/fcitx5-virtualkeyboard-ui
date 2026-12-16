@@ -155,6 +155,18 @@ public:
     );
     bool activateIMAction(const std::string &name);
 
+    /// The input context whose panel and keyboard are being shown, or null
+    /// before the first one. Engine state belongs to a context: another
+    /// context has its own state and may use another input method.
+    InputContext *currentInputContext() const { return lastInputContext_.get(); }
+    /// A UserInterfaceManager action by name, or null when no add-on has
+    /// registered that name. Actions are global, so this says nothing about
+    /// which input method is selected.
+    Action *imAction(const std::string &name) const;
+    /// The input method serving a context, which is not always the globally
+    /// current one. Empty when the context cannot be used for input.
+    std::string inputMethodOf(InputContext *inputContext) const;
+
     /// Some IMs needs to handle the single Shift key event,
     /// not only the states of the main key.
     /// Ex. In IMs using customXkbState such as keyboard-ru, some states of modifiers are not

@@ -290,7 +290,7 @@ std::tuple<const std::string, bool> VirtualKeyboard::getIMActionText(
     auto inputContext = lastInputContext_.get();
     if (!inputContext) return {"", false};
 
-    const auto action = instance_->userInterfaceManager().lookupAction(name);
+    const auto action = imAction(name);
     if (!action) return {"", false};
 
     const auto text = getShort ? action->shortText(inputContext) : action->longText(inputContext);
@@ -301,11 +301,20 @@ bool VirtualKeyboard::activateIMAction(const std::string &name) {
     auto inputContext = lastInputContext_.get();
     if (!inputContext) return false;
 
-    const auto action = instance_->userInterfaceManager().lookupAction(name);
+    const auto action = imAction(name);
     if (!action) return false;
 
     action->activate(inputContext);
     return true;
+}
+
+Action *VirtualKeyboard::imAction(const std::string &name) const {
+    return instance_->userInterfaceManager().lookupAction(name);
+}
+
+std::string VirtualKeyboard::inputMethodOf(InputContext *inputContext) const {
+    if (!inputContext) return {};
+    return instance_->inputMethod(inputContext);
 }
 
 void VirtualKeyboard::sendShiftModifierToIM(InputContext *inputContext, bool isRelease) {
