@@ -155,6 +155,13 @@ public:
     );
     bool activateIMAction(const std::string &name);
 
+    /// The displayed input context, or null.
+    InputContext *currentInputContext() const { return lastInputContext_.get(); }
+    /// Look up a global action; the caller must check the context's input method.
+    Action *imAction(const std::string &name) const;
+    /// The input method selected for the given context.
+    std::string inputMethodOf(InputContext *inputContext) const;
+
     /// Some IMs needs to handle the single Shift key event,
     /// not only the states of the main key.
     /// Ex. In IMs using customXkbState such as keyboard-ru, some states of modifiers are not
