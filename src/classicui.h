@@ -96,6 +96,8 @@ FCITX_CONFIGURATION(
                                        _("Vertical Candidate List"), false};
     Option<bool> showPreedit{this, "ShowPreedit",
                              _("Show preedit in virtual keyboard"), true};
+    Option<bool> showPhysicalKeyHints{
+        this, "ShowPhysicalKeyHints", _("Show physical key hints"), false};
     Option<bool> perScreenDPI{this, "PerScreenDPI", _("Use Per Screen DPI"),
                               true};
     Option<bool> useWheelForPaging{

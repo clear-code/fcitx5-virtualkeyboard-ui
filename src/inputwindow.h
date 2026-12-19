@@ -116,6 +116,8 @@ protected:
     CandidateLayoutHint layoutHint_ = CandidateLayoutHint::NotSet;
     size_t candidatesHeight_ = 0;
     int hoverIndex_ = -1;
+    /// Paired backends skip the release of a tap that left Mozc's usage view.
+    bool usageBackRequested_ = false;
 };
 } // namespace virtualkeyboardui
 } // namespace fcitx

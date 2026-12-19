@@ -46,6 +46,17 @@ sends it to the application. Application-side preedit is left unchanged.
 Set `ShowPreedit=False` in `conf/classicui.conf` under the Fcitx5 configuration
 directory to hide preedit on the keyboard only. Candidates remain visible.
 
+## Physical key hints
+
+Mozc describes the physical keys its candidate window uses, such as the "Tab to
+select" footer and the "press Escape to go back" note of its usage view. Those
+descriptions are hidden on the keyboard by default, since the keyboard has no
+such keys; the candidate index that follows the description is kept. Set
+`ShowPhysicalKeyHints=True` in `conf/classicui.conf` under the Fcitx5
+configuration directory to show them again. Preedit, candidates and the text of
+other input methods are never changed. While the usage view is open, tapping its
+description returns to the candidates.
+
 ## How to build
 
 ```console

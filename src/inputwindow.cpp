@@ -289,7 +289,9 @@ void InputWindow::update(InputContext *inputContext) {
     auto preedit = instance->outputFilter(
         inputContext, keyboardPreedit(inputPanel, *parent_->config().showPreedit));
     auto auxUp = instance->outputFilter(
-        inputContext, keyboardAuxUp(inputPanel, instance->inputMethod(inputContext)));
+        inputContext,
+        keyboardAuxUp(inputPanel, instance->inputMethod(inputContext),
+                      *parent_->config().showPhysicalKeyHints));
     pango_layout_set_single_paragraph_mode(upperLayout_.get(), true);
     setTextToLayout(inputContext, upperLayout_.get(), nullptr, nullptr,
                     {auxUp, preedit});
@@ -659,6 +661,12 @@ void InputWindow::paint(cairo_t *cr, unsigned int width, unsigned int height) {
 }
 
 void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
+    // Consume the usage tap's release before a reflowed keyboard can see it.
+    const bool pendingUsageBack = usageBackRequested_;
+    usageBackRequested_ = false;
+    if (isRelease && pendingUsageBack) {
+        return;
+    }
     auto *inputContext = inputContext_.get();
     if (!inputContext) {
         return;
@@ -691,7 +699,17 @@ void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
             const auto *candidate =
                 nthCandidateIgnorePlaceholder(*candidateList, idx);
             if (candidate) {
-                candidate->select(inputContext);
+                if (!isRelease &&
+                    leaveUsageView(parent_->instance()->inputMethod(
+                                       inputContext),
+                                   *candidate, inputContext)) {
+                    usageBackRequested_ =
+                        repeatInputAllowed() &&
+                        inputContext_.get() == inputContext &&
+                        inputContext->hasFocus();
+                } else {
+                    candidate->select(inputContext);
+                }
             }
             break;
         }
@@ -776,6 +794,7 @@ void InputWindow::setRepeatSettings(const RepeatSettings &settings) {
 }
 
 void InputWindow::cancelKeyRepeat() {
+    usageBackRequested_ = false;
     if (keyboard_) {
         keyboard_->cancelRepeat();
     }
