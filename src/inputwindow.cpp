@@ -661,6 +661,8 @@ void InputWindow::paint(cairo_t *cr, unsigned int width, unsigned int height) {
 }
 
 void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
+    const bool pendingKeyboardPress = keyboardPressPending_;
+    keyboardPressPending_ = false;
     // Consume the usage tap's release before a reflowed keyboard can see it.
     const bool pendingUsageBack = usageBackRequested_;
     usageBackRequested_ = false;
@@ -672,9 +674,21 @@ void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
         return;
     }
 
-    if (hasVirtualKeyboard())
-        keyboard_->click(inputContext, x, y, isRelease,
-                        repeatInputAllowed() && allowRepeat);
+    if (hasVirtualKeyboard()) {
+        const bool handled = keyboard_->click(
+            inputContext, x, y, isRelease, repeatInputAllowed() && allowRepeat);
+        // IM updates can replace candidate regions while a key is delivered.
+        // Never treat the same event as both a key and a candidate click.
+        if (handled || (isRelease && pendingKeyboardPress)) {
+            if (!isRelease && handled) {
+                keyboardPressPending_ =
+                    repeatInputAllowed() &&
+                    inputContext_.get() == inputContext &&
+                    inputContext->hasFocus();
+            }
+            return;
+        }
+    }
 
     const auto candidateList = inputContext->inputPanel().candidateList();
     if (!candidateList) {
@@ -795,6 +809,7 @@ void InputWindow::setRepeatSettings(const RepeatSettings &settings) {
 
 void InputWindow::cancelKeyRepeat() {
     usageBackRequested_ = false;
+    keyboardPressPending_ = false;
     if (keyboard_) {
         keyboard_->cancelRepeat();
     }

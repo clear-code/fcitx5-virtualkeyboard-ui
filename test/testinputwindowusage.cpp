@@ -53,9 +53,9 @@ public:
         candidateRegions_.push_back(region);
         for (auto &key : keyboard_->keys()) key->setRegion(-1000, -1000);
     }
-    void moveKeyUnderTap() {
+    void moveKeyUnderTap(const std::string &label = "q") {
         for (auto &key : keyboard_->keys()) {
-            if (std::string(key->label(keyboard_.get())) == "q") {
+            if (std::string(key->label(keyboard_.get())) == label) {
                 key->setRegion(0, 0);
                 return;
             }
@@ -88,6 +88,7 @@ int main() {
         fixture.observations.clear();
     };
     Window *active = &paired;
+    bool reflowTyping = false;
     // Reflow synchronously in the mock IM pipeline; its engine records Escape.
     auto reflow = fixture.instance->watchEvent(
         EventType::InputContextKeyEvent, EventWatcherPhase::PreInputMethod,
@@ -97,6 +98,11 @@ int main() {
                 ordinary(key.inputContext());
                 active->attach(key.inputContext());
                 active->moveKeyUnderTap();
+            }
+            if (reflowTyping && key.key().sym() == FcitxKey_w &&
+                !key.isRelease()) {
+                ordinary(key.inputContext());
+                active->attach(key.inputContext());
             }
         });
 
@@ -170,5 +176,32 @@ int main() {
     paired.click(10, 10, true);
     FCITX_ASSERT(fixture.observations.engineKeys ==
                  std::vector<std::string>{"q:press", "q:release"});
+
+    // A key press may expose candidates at the same coordinates before it
+    // returns. That press and its release still belong to the keyboard.
+    for (auto *window : {&paired, &pressOnly}) {
+        active = window;
+        reflowTyping = true;
+        fixture.second->inputPanel().setCandidateList(nullptr);
+        window->attach(fixture.second.get());
+        window->moveKeyUnderTap("w");
+        fixture.observations.clear();
+        const int before = selections;
+        window->click(10, 10, false);
+        FCITX_ASSERT(selections == before) << "key press selected a candidate";
+        if (window->repeatInputAllowed()) {
+            window->click(10, 10, true);
+            FCITX_ASSERT(selections == before) << "key release selected a candidate";
+        }
+        reflowTyping = false;
+        window->moveKeyUnderTap("a");
+        window->click(10, 10, false);
+        FCITX_ASSERT(selections == before);
+        if (window->repeatInputAllowed()) window->click(10, 10, true);
+        // A subsequent deliberate candidate press remains selectable.
+        window->attach(fixture.second.get());
+        window->click(10, 10, false);
+        FCITX_ASSERT(selections == before + 1);
+    }
     std::cout << "InputWindow usage press/release and lifecycle checks passed\n";
 }
