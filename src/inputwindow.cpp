@@ -288,7 +288,10 @@ void InputWindow::update(InputContext *inputContext) {
     cursor_ = -1;
     auto preedit = instance->outputFilter(
         inputContext, keyboardPreedit(inputPanel, *parent_->config().showPreedit));
-    auto auxUp = instance->outputFilter(inputContext, inputPanel.auxUp());
+    auto auxUp = instance->outputFilter(
+        inputContext,
+        keyboardAuxUp(inputPanel, instance->inputMethod(inputContext),
+                      *parent_->config().showPhysicalKeyHints));
     pango_layout_set_single_paragraph_mode(upperLayout_.get(), true);
     setTextToLayout(inputContext, upperLayout_.get(), nullptr, nullptr,
                     {auxUp, preedit});
@@ -658,14 +661,34 @@ void InputWindow::paint(cairo_t *cr, unsigned int width, unsigned int height) {
 }
 
 void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
+    const bool pendingKeyboardPress = keyboardPressPending_;
+    keyboardPressPending_ = false;
+    // Consume the usage tap's release before a reflowed keyboard can see it.
+    const bool pendingUsageBack = usageBackRequested_;
+    usageBackRequested_ = false;
+    if (isRelease && pendingUsageBack) {
+        return;
+    }
     auto *inputContext = inputContext_.get();
     if (!inputContext) {
         return;
     }
 
-    if (hasVirtualKeyboard())
-        keyboard_->click(inputContext, x, y, isRelease,
-                        repeatInputAllowed() && allowRepeat);
+    if (hasVirtualKeyboard()) {
+        const bool handled = keyboard_->click(
+            inputContext, x, y, isRelease, repeatInputAllowed() && allowRepeat);
+        // IM updates can replace candidate regions while a key is delivered.
+        // Never treat the same event as both a key and a candidate click.
+        if (handled || (isRelease && pendingKeyboardPress)) {
+            if (!isRelease && handled) {
+                keyboardPressPending_ =
+                    repeatInputAllowed() &&
+                    inputContext_.get() == inputContext &&
+                    inputContext->hasFocus();
+            }
+            return;
+        }
+    }
 
     const auto candidateList = inputContext->inputPanel().candidateList();
     if (!candidateList) {
@@ -690,7 +713,17 @@ void InputWindow::click(int x, int y, bool isRelease, bool allowRepeat) {
             const auto *candidate =
                 nthCandidateIgnorePlaceholder(*candidateList, idx);
             if (candidate) {
-                candidate->select(inputContext);
+                if (!isRelease &&
+                    leaveUsageView(parent_->instance()->inputMethod(
+                                       inputContext),
+                                   *candidate, inputContext)) {
+                    usageBackRequested_ =
+                        repeatInputAllowed() &&
+                        inputContext_.get() == inputContext &&
+                        inputContext->hasFocus();
+                } else {
+                    candidate->select(inputContext);
+                }
             }
             break;
         }
@@ -775,6 +808,8 @@ void InputWindow::setRepeatSettings(const RepeatSettings &settings) {
 }
 
 void InputWindow::cancelKeyRepeat() {
+    usageBackRequested_ = false;
+    keyboardPressPending_ = false;
     if (keyboard_) {
         keyboard_->cancelRepeat();
     }

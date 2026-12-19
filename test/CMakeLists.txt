@@ -4,6 +4,23 @@ add_executable(testpreedittext testpreedittext.cpp)
 target_link_libraries(testpreedittext Fcitx5::Core)
 add_test(NAME testpreedittext COMMAND testpreedittext)
 
+# Configuration tests need public headers from the enabled backends.
+add_executable(testclassicuiconfig testclassicuiconfig.cpp)
+target_link_libraries(testclassicuiconfig
+    Fcitx5::Config Fcitx5::Core
+    PkgConfig::Cairo)
+set(KEYHINT_BACKEND_LIBS)
+if (ENABLE_X11)
+    list(APPEND KEYHINT_BACKEND_LIBS Fcitx5::Module::XCB)
+endif()
+if (ENABLE_WAYLAND)
+    list(APPEND KEYHINT_BACKEND_LIBS Fcitx5::Module::Wayland)
+endif()
+if (KEYHINT_BACKEND_LIBS)
+    target_link_libraries(testclassicuiconfig ${KEYHINT_BACKEND_LIBS})
+endif()
+add_test(NAME testclassicuiconfig COMMAND testclassicuiconfig)
+
 set(VIRTUALKEYBOARD_LAYOUT_TEST
     testkeyboardlayout
     testkeyboardmetadata
@@ -58,6 +75,18 @@ foreach(TESTCASE ${VIRTUALKEYBOARD_LAYOUT_TEST})
         VIRTUALKEYBOARDUI_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/")
     add_test(NAME ${TESTCASE} COMMAND ${TESTCASE})
 endforeach()
+
+# Real InputWindow click routing with a headless ClassicUI host and mock IM.
+add_executable(testinputwindowusage testinputwindowusage.cpp
+    ../src/inputwindow.cpp ../src/theme.cpp ${VIRTUALKEYBOARD_LAYOUT_SRC})
+target_link_libraries(testinputwindowusage virtualkeyboardlayout
+    Fcitx5::Core Fcitx5::Config PkgConfig::Cairo PkgConfig::Pango
+    PkgConfig::GdkPixbuf PkgConfig::GioUnix PkgConfig::JsonC
+    ${FMT_TARGET} ${KEYHINT_BACKEND_LIBS})
+target_compile_definitions(testinputwindowusage PRIVATE
+    VIRTUALKEYBOARDUI_TEST_DIR="${CMAKE_CURRENT_SOURCE_DIR}/"
+    VIRTUALKEYBOARDUI_KEYBOARDS_DIR="${CMAKE_CURRENT_SOURCE_DIR}/../src/keyboards/")
+add_test(NAME testinputwindowusage COMMAND testinputwindowusage)
 
 # The data, US, RU and KO tests read the layout JSON from the source tree,
 # never from an installed prefix.

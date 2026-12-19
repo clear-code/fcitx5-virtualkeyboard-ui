@@ -82,4 +82,6 @@ configure_file(virtualkeyboardui.conf.in.in virtualkeyboardui.conf.in @ONLY)
 fcitx5_translate_desktop_file(${CMAKE_CURRENT_BINARY_DIR}/virtualkeyboardui.conf.in virtualkeyboardui.conf)
 install(FILES "${CMAKE_CURRENT_BINARY_DIR}/virtualkeyboardui.conf" DESTINATION "${FCITX_INSTALL_PKGDATADIR}/addon")
 
-add_subdirectory(fcitx-wayland)
+if (WAYLAND_FOUND)
+    add_subdirectory(fcitx-wayland)
+endif()
