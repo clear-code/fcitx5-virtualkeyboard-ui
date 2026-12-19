@@ -25,11 +25,11 @@ struct MozcMode {
 
 // Omit Direct: it can represent an inactive input-method session.
 const MozcMode modeKeys[] = {
-    {"ひらがな", 2.0, "fcitx_mozc_hiragana"},
-    {"全角カタカナ", 2.5, "fcitx_mozc_katakana_full"},
-    {"半角カタカナ", 2.5, "fcitx_mozc_katakana_half"},
-    {"半角英数", 2.0, "fcitx_mozc_alpha_half"},
-    {"全角英数", 2.0, "fcitx_mozc_alpha_full"},
+    {"あ", 1.0, "fcitx_mozc_hiragana"},
+    {"ア", 1.0, "fcitx_mozc_katakana_full"},
+    {"ｱ", 1.0, "fcitx_mozc_katakana_half"},
+    {"半角英数", 1.5, "fcitx_mozc_alpha_half"},
+    {"全角英数", 1.5, "fcitx_mozc_alpha_full"},
 };
 
 Action *findModeAction(VirtualKeyboard *keyboard, InputContext *inputContext,
@@ -59,10 +59,22 @@ std::pair<Action *, InputContext *> modeTarget(VirtualKeyboard *keyboard,
     return {action, action ? inputContext : nullptr};
 }
 
+const char *currentMode(VirtualKeyboard *keyboard) {
+    for (const auto &mode : modeKeys) {
+        auto [action, context] = modeTarget(keyboard, mode.modeIcon);
+        if (action && action->isChecked(context)) {
+            return mode.modeIcon;
+        }
+    }
+    return nullptr;
+}
+
 } // namespace
 
 MozcModeKey::MozcModeKey(const char *modeIcon, const char *label)
-    : modeIcon_(modeIcon), label_(label) {}
+    : modeIcon_(modeIcon), label_(label) {
+    setFontSize(18);
+}
 
 void MozcModeKey::toggle(VirtualKeyboard *keyboard, InputContext *) {
     auto [action, inputContext] = modeTarget(keyboard, modeIcon_);
@@ -82,6 +94,51 @@ bool MozcModeKey::isOn(VirtualKeyboard *keyboard) {
     return action->isChecked(inputContext);
 }
 
+void MozcModeSwitchKey::switchState(VirtualKeyboard *keyboard, InputContext *) {
+    keyboard->i18nKeyboard<MozcKeyboard>()->switchMode();
+    keyboard->updateInputPanel();
+}
+
+int MozcModeSwitchKey::currentIndex(VirtualKeyboard *keyboard) {
+    return keyboard->i18nKeyboard<MozcKeyboard>()->mode() == MozcKeyboardMode::Mark;
+}
+
+void MozcNumpadModeSwitchKey::switchState(VirtualKeyboard *keyboard, InputContext *) {
+    keyboard->i18nKeyboard<MozcKeyboard>()->switchNumpadMode();
+    keyboard->updateInputPanel();
+}
+
+int MozcNumpadModeSwitchKey::currentIndex(VirtualKeyboard *keyboard) {
+    return keyboard->i18nKeyboard<MozcKeyboard>()->numpadMode() == MozcNumpadMode::Setting;
+}
+
+void MozcZenkakuHankakuKey::toggle(VirtualKeyboard *keyboard, InputContext *) {
+    keyboard->i18nKeyboard<MozcKeyboard>()->toggleZenkakuHankaku(keyboard);
+}
+
+void MozcKeyboard::toggleZenkakuHankaku(VirtualKeyboard *keyboard) {
+    const auto *mode = currentMode(keyboard);
+    if (!mode) {
+        return;
+    }
+    // Like Anthy's key, switch between Japanese input and half-width ASCII.
+    const bool halfAscii = std::string(mode) == "fcitx_mozc_alpha_half";
+    if (!halfAscii) {
+        japaneseMode_ = mode;
+    }
+    const auto *target = halfAscii ? japaneseMode_ : "fcitx_mozc_alpha_half";
+    auto [action, context] = modeTarget(keyboard, target);
+    if (action) {
+        action->activate(context);
+        keyboard->updateInputPanel();
+    }
+}
+
+bool MozcZenkakuHankakuKey::isOn(VirtualKeyboard *keyboard) {
+    const auto *mode = currentMode(keyboard);
+    return mode && std::string(mode) != "fcitx_mozc_alpha_half";
+}
+
 MozcKeyboard::~MozcKeyboard() {
     detachModeActions();
 }
@@ -90,12 +147,23 @@ void MozcKeyboard::updateKeys() {
     setTextKeys();
 }
 
+void MozcKeyboard::switchMode() {
+    mode_ = mode_ == MozcKeyboardMode::Text ? MozcKeyboardMode::Mark : MozcKeyboardMode::Text;
+    updateKeys();
+}
+
+void MozcKeyboard::switchNumpadMode() {
+    numpadMode_ = numpadMode_ == MozcNumpadMode::Number
+        ? MozcNumpadMode::Setting : MozcNumpadMode::Number;
+    updateKeys();
+}
+
 void MozcKeyboard::syncState(VirtualKeyboard *keyboard,
                              const std::string &currentInputMethodName) {
     I18nKeyboard::syncState(keyboard, currentInputMethodName);
     attachModeActions(keyboard);
-    // Rebuild only when row availability changes; draw reads the current mode.
-    if (modeRowAvailable() != modeRowBuilt_) {
+    // Rebuild only when controls become available; draw reads the current mode.
+    if (modeActionsAvailable() != modeControlsBuilt_) {
         updateKeys();
     }
 }
@@ -142,7 +210,7 @@ void MozcKeyboard::modeActionUpdated(VirtualKeyboard *keyboard,
     keyboard->updateInputPanel();
 }
 
-bool MozcKeyboard::modeRowAvailable() const {
+bool MozcKeyboard::modeActionsAvailable() const {
     if (connectedActions_.empty()) {
         return false;
     }
@@ -154,56 +222,88 @@ bool MozcKeyboard::modeRowAvailable() const {
     return true;
 }
 
+void MozcKeyboard::appendSideKeys(unsigned int row) {
+    if (numpadMode_ == MozcNumpadMode::Number) {
+        if (row < 3) {
+            const unsigned int first = 7 - row * 3;
+            for (unsigned int i = 0; i < 3; i++) {
+                keys_.emplace_back(new NumberKey(std::to_string(first + i)));
+            }
+        } else {
+            keys_.emplace_back(new NumberKey("0"));
+            keys_.emplace_back(new MarkKey("。", "period"));
+        }
+    } else if (modeControlsBuilt_ && row < 2) {
+        const unsigned int first = row == 0 ? 0 : 3;
+        const unsigned int last = row == 0 ? 3 : 5;
+        for (unsigned int i = first; i < last; i++) {
+            keys_.emplace_back(new MozcModeKey(modeKeys[i].modeIcon, modeKeys[i].label));
+            keys_.back()->setCustomLayout(modeKeys[i].width);
+        }
+    } else {
+        keys_.emplace_back(new EmptyKey());
+        keys_.back()->setCustomLayout(row == 3 ? 2.0 : 3.0);
+    }
+    if (row < 3) {
+        keys_.back()->setCustomLayout(1.0, true);
+    } else {
+        keys_.emplace_back(new MozcNumpadModeSwitchKey());
+    }
+}
+
 // Use built-in keys: ja.json requires Anthy-specific state and key classes.
-// Keep mode controls at the top to avoid clipping on fixed-origin panels.
 void MozcKeyboard::setTextKeys() {
     keys_.clear();
-    modeRowBuilt_ = false;
-    if (modeRowAvailable()) {
-        const auto count = sizeof(modeKeys) / sizeof(modeKeys[0]);
-        for (size_t i = 0; i < count; i++) {
-            keys_.emplace_back(new MozcModeKey(modeKeys[i].modeIcon, modeKeys[i].label));
-            keys_.back()->setCustomLayout(modeKeys[i].width, i + 1 == count);
+    modeControlsBuilt_ = modeActionsAvailable();
+    struct Symbol { const char *label; const char *name; };
+    const Symbol symbols[] = {
+        {"「", "bracketleft"}, {"」", "bracketright"}, {"｛", "braceleft"},
+        {"｝", "braceright"}, {"＃", "numbersign"}, {"％", "percent"},
+        {"＾", "asciicircum"}, {"＊", "asterisk"}, {"＋", "plus"}, {"＝", "equal"},
+        {"・", "slash"}, {"＼", "backslash"}, {"：", "colon"}, {"；", "semicolon"},
+        {"（", "parenleft"}, {"）", "parenright"}, {"＆", "ampersand"},
+        {"＠", "at"}, {"¥", "backslash"},
+        {"”", "quotedbl"}, {"’", "apostrophe"}, {"＿", "underscore"},
+        {"｜", "bar"}, {"〜", "asciitilde"}, {"＜", "less"}, {"＞", "greater"},
+    };
+    const auto appendLetters = [this, &symbols](const char *letters, uint32_t code,
+                                                unsigned int offset) {
+        for (unsigned int i = 0; letters[i]; i++) {
+            if (mode_ == MozcKeyboardMode::Mark) {
+                keys_.emplace_back(new MarkKey(symbols[offset + i].label, symbols[offset + i].name));
+            } else {
+                const char lower = letters[i];
+                keys_.emplace_back(new NormalKey(std::string(1, lower), code + i,
+                                                 std::string(1, lower - 'a' + 'A'), true));
+            }
         }
-        modeRowBuilt_ = true;
-    }
+    };
 
-    keys_.emplace_back(new NormalKey("q", 24, "Q", true));
-    keys_.emplace_back(new NormalKey("w", 25, "W", true));
-    keys_.emplace_back(new NormalKey("e", 26, "E", true));
-    keys_.emplace_back(new NormalKey("r", 27, "R", true));
-    keys_.emplace_back(new NormalKey("t", 28, "T", true));
-    keys_.emplace_back(new NormalKey("y", 29, "Y", true));
-    keys_.emplace_back(new NormalKey("u", 30, "U", true));
-    keys_.emplace_back(new NormalKey("i", 31, "I", true));
-    keys_.emplace_back(new NormalKey("o", 32, "O", true));
-    keys_.emplace_back(new NormalKey("p", 33, "P", true));
-    keys_.emplace_back(new BackSpaceKey()); keys_.back()->setCustomLayout(1.0, true);
+    appendLetters("qwertyuiop", 24, 0);
+    keys_.emplace_back(new BackSpaceKey());
+    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(0.5);
+    appendSideKeys(0);
 
-    keys_.emplace_back(new NormalKey("a", 38, "A", true));
-    keys_.emplace_back(new NormalKey("s", 39, "S", true));
-    keys_.emplace_back(new NormalKey("d", 40, "D", true));
-    keys_.emplace_back(new NormalKey("f", 41, "F", true));
-    keys_.emplace_back(new NormalKey("g", 42, "G", true));
-    keys_.emplace_back(new NormalKey("h", 43, "H", true));
-    keys_.emplace_back(new NormalKey("j", 44, "J", true));
-    keys_.emplace_back(new NormalKey("k", 45, "K", true));
-    keys_.emplace_back(new NormalKey("l", 46, "L", true));
+    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(0.5);
+    appendLetters("asdfghjkl", 38, 10);
     keys_.emplace_back(new EnterKey()); keys_.back()->setCustomLayout(1.5);
-    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(0.5, true);
+    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(0.5);
+    appendSideKeys(1);
 
     keys_.emplace_back(new ShiftToggleKey());
-    keys_.emplace_back(new NormalKey("z", 52, "Z", true));
-    keys_.emplace_back(new NormalKey("x", 53, "X", true));
-    keys_.emplace_back(new NormalKey("c", 54, "C", true));
-    keys_.emplace_back(new NormalKey("v", 55, "V", true));
-    keys_.emplace_back(new NormalKey("b", 56, "B", true));
-    keys_.emplace_back(new NormalKey("n", 57, "N", true));
-    keys_.emplace_back(new NormalKey("m", 58, "M", true));
+    appendLetters("zxcvbnm", 52, 19);
     keys_.emplace_back(new MarkKey("\u30FC", "minus"));
     keys_.emplace_back(new UpKey());
-    keys_.emplace_back(new LanguageSwitchKey()); keys_.back()->setCustomLayout(1.0, true);
+    keys_.emplace_back(new LanguageSwitchKey());
+    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(0.5);
+    appendSideKeys(2);
 
+    keys_.emplace_back(new MozcModeSwitchKey());
+    if (modeControlsBuilt_) {
+        keys_.emplace_back(new MozcZenkakuHankakuKey());
+    } else {
+        keys_.emplace_back(new EmptyKey());
+    }
     keys_.emplace_back(new MarkKey("\u3001", "comma"));
     keys_.emplace_back(new MarkKey("\u3002", "period"));
     keys_.emplace_back(new SpaceKey()); keys_.back()->setCustomLayout(2.0);
@@ -212,8 +312,9 @@ void MozcKeyboard::setTextKeys() {
     keys_.emplace_back(new LeftKey());
     keys_.emplace_back(new DownKey());
     keys_.emplace_back(new RightKey());
-    // A trailing line break would add an empty row to VirtualKeyboard::size().
-    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(2.0);
+    keys_.emplace_back(new DummyKey()); keys_.back()->setCustomLayout(0.5);
+    // No trailing break: VirtualKeyboard::size() would add an empty row.
+    appendSideKeys(3);
 }
 
 }

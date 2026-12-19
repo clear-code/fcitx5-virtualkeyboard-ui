@@ -5,6 +5,7 @@
  */
 #include "testkeyboardenvironment.h"
 #include "virtualkeygeneral.h"
+#include "virtualkeyboardanthy.h"
 #include "virtualkeyboardmozc.h"
 #include <fcitx/action.h>
 #include <fcitx/addonfactory.h>
@@ -76,7 +77,7 @@ const std::vector<ModeActionSpec> namelessModeActions = {
 };
 
 const std::vector<std::string> mozcModeLabels = {
-    "ひらがな", "全角カタカナ", "半角カタカナ", "半角英数", "全角英数",
+    "あ", "ア", "ｱ", "半角英数", "全角英数",
 };
 
 guint16 channelValue(double value) {
@@ -330,9 +331,12 @@ public:
         manager.setGroup(std::move(value));
     }
     void select(const std::string &name) { instance->inputMethodManager().setCurrentGroup(name); }
-    std::unique_ptr<VirtualKeyboard> keyboard(InputContext *which) {
+    std::unique_ptr<VirtualKeyboard> keyboard(InputContext *which, bool settings = false) {
         auto result = std::make_unique<VirtualKeyboard>(instance.get(), pango.get());
         result->setInputContext(which);
+        if (settings) {
+            result->i18nKeyboard<MozcKeyboard>()->switchNumpadMode();
+        }
         return result;
     }
     void installAnthyLayout() {
@@ -375,7 +379,7 @@ public:
         for (auto &key : vk.keys()) {
             auto *mode = dynamic_cast<MozcModeKey *>(key.get());
             if (!mode) {
-                break;
+                continue;
             }
             row.push_back(mode);
         }
@@ -416,14 +420,35 @@ public:
     GObjectUniquePtr<PangoContext> pango;
 };
 
-// Without mode actions, only the Shift toggle should be available.
-bool hasModeSwitchKey(VirtualKeyboard &vk) {
+bool hasForeignModeKey(VirtualKeyboard &vk) {
     for (const auto &key : vk.keys()) {
-        if (dynamic_cast<SwitchKey *>(key.get())) return true;
-        if (dynamic_cast<ToggleKey *>(key.get()) && !dynamic_cast<ShiftToggleKey *>(key.get()))
+        if (dynamic_cast<SwitchKey *>(key.get()) &&
+            !dynamic_cast<MozcModeSwitchKey *>(key.get()) &&
+            !dynamic_cast<MozcNumpadModeSwitchKey *>(key.get())) return true;
+        if (dynamic_cast<ToggleKey *>(key.get()) &&
+            !dynamic_cast<ShiftToggleKey *>(key.get()) &&
+            !dynamic_cast<MozcZenkakuHankakuKey *>(key.get()) &&
+            !dynamic_cast<MozcModeKey *>(key.get()))
             return true;
     }
     return false;
+}
+
+template <typename T>
+std::pair<unsigned int, unsigned int> keyPosition(I18nKeyboard &keyboard) {
+    unsigned int x = 0, y = 0;
+    for (const auto &key : keyboard.keys()) {
+        if (dynamic_cast<T *>(key.get())) {
+            return {x, y};
+        }
+        x += key->width();
+        if (key->newLine()) {
+            x = 0;
+            y += key->height();
+        }
+    }
+    FCITX_ASSERT(false);
+    return {};
 }
 
 } // namespace
@@ -551,9 +576,11 @@ int main() {
         FCITX_ASSERT(fixture.observations.commits.empty());
     });
 
-    test("no-mode-switch-keys", [&]() {
+    test("layout-controls", [&]() {
         auto vk = fixture.keyboard(fixture.context.get());
-        FCITX_ASSERT(!hasModeSwitchKey(*vk));
+        FCITX_ASSERT(!hasForeignModeKey(*vk));
+        FCITX_ASSERT(fixture.byType<MozcModeSwitchKey>(*vk));
+        FCITX_ASSERT(fixture.byType<MozcNumpadModeSwitchKey>(*vk));
         FCITX_ASSERT(std::count_if(vk->keys().begin(), vk->keys().end(),
                                    [](const auto &key) {
                                        return dynamic_cast<LanguageSwitchKey *>(key.get());
@@ -566,7 +593,7 @@ int main() {
         FCITX_ASSERT(without->i18nKeyboard()->type() == KeyboardType::Mozc);
         const auto count = without->keys().size();
         FCITX_ASSERT(std::string(without->keys()[0]->label(without.get())) == "q");
-        FCITX_ASSERT(!hasModeSwitchKey(*without));
+        FCITX_ASSERT(!hasForeignModeKey(*without));
         auto other = fixture.keyboard(fixture.context.get());
         FCITX_ASSERT(other->keys().size() == count);
         FCITX_ASSERT(std::string(other->keys()[0]->label(other.get())) == "q");
@@ -619,15 +646,15 @@ int main() {
                 trailingBreak = false;
             }
         }
-        FCITX_ASSERT(rows == std::vector<unsigned int>{660, 660, 660});
-        FCITX_ASSERT(row == 660);
+        FCITX_ASSERT(rows == std::vector<unsigned int>{870, 870, 870});
+        FCITX_ASSERT(row == 870);
         FCITX_ASSERT(!trailingBreak);
-        FCITX_ASSERT(vk->size() == std::make_pair(660u, 200u));
+        FCITX_ASSERT(vk->size() == std::make_pair(870u, 200u));
     });
 
     test("mode-row", [&]() {
         fixture.addMozcModeActions();
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         // InputWindow synchronizes the keyboard before drawing the mode row.
         FCITX_ASSERT(!vk->syncState());
         const auto row = fixture.modeRow(*vk);
@@ -640,7 +667,7 @@ int main() {
         }
         FCITX_ASSERT(labels == mozcModeLabels);
         FCITX_ASSERT(widths ==
-                     std::vector<unsigned int>{120, 150, 150, 120, 120});
+                     std::vector<unsigned int>{60, 60, 60, 90, 90});
         std::vector<unsigned int> rows;
         unsigned int rowWidth = 0;
         bool trailingBreak = false;
@@ -654,26 +681,26 @@ int main() {
                 trailingBreak = false;
             }
         }
-        FCITX_ASSERT(rows == std::vector<unsigned int>{660, 660, 660, 660});
-        FCITX_ASSERT(rowWidth == 660);
+        FCITX_ASSERT(rows == std::vector<unsigned int>{870, 870, 870});
+        FCITX_ASSERT(rowWidth == 870);
         FCITX_ASSERT(!trailingBreak);
-        FCITX_ASSERT(vk->size() == std::make_pair(660u, 250u));
+        FCITX_ASSERT(vk->size() == std::make_pair(870u, 200u));
         // Omit Direct and unsupported switches.
         FCITX_ASSERT(std::count_if(vk->keys().begin(), vk->keys().end(),
                                    [](const auto &key) {
                                        return dynamic_cast<SwitchKey *>(key.get());
-                                   }) == 0);
+                                   }) == 2);
         auto toggles = std::count_if(vk->keys().begin(), vk->keys().end(),
                                      [](const auto &key) {
                                          return dynamic_cast<ToggleKey *>(key.get());
                                      });
         FCITX_ASSERT(toggles ==
-                     static_cast<decltype(toggles)>(mozcModeLabels.size()) + 1);
+                     static_cast<decltype(toggles)>(mozcModeLabels.size()) + 2);
     });
 
     test("mode-row-state", [&]() {
         fixture.addMozcModeActions();
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         const auto row = fixture.modeRow(*vk);
         FCITX_ASSERT(row.size() == mozcModeLabels.size());
@@ -683,14 +710,14 @@ int main() {
                              (mozcModeLabels[i] == label));
             }
         };
-        expectOnly("ひらがな");
+        expectOnly("あ");
         for (const auto *context : fixture.observations.modeStateQueries) {
             FCITX_ASSERT(context == fixture.context.get());
         }
         // An external mode change must repaint without a click.
         fixture.observations.clear();
         fixture.setMozcMode("fcitx_mozc_katakana_half", fixture.context.get());
-        expectOnly("半角カタカナ");
+        expectOnly("ｱ");
         FCITX_ASSERT(std::find(fixture.observations.panelUpdates.begin(),
                                fixture.observations.panelUpdates.end(),
                                fixture.context.get()) !=
@@ -703,10 +730,10 @@ int main() {
 
     test("mode-click", [&]() {
         fixture.addMozcModeActions();
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         const auto count = vk->keys().size();
-        auto *key = fixture.byLabel(*vk, "全角カタカナ");
+        auto *key = fixture.byLabel(*vk, "ア");
         fixture.observations.clear();
         fixture.click(*vk, key);
         FCITX_ASSERT(fixture.observations.actionActivations ==
@@ -719,10 +746,10 @@ int main() {
         const auto row = fixture.modeRow(*vk);
         for (size_t i = 0; i < row.size(); i++) {
             FCITX_ASSERT(fixture.drawnAsOn(*vk, row[i]) ==
-                         (mozcModeLabels[i] == "全角カタカナ"));
+                         (mozcModeLabels[i] == "ア"));
         }
         FCITX_ASSERT(vk->keys().size() == count);
-        FCITX_ASSERT(std::string(vk->keys()[0]->label(vk.get())) == "ひらがな");
+        FCITX_ASSERT(std::string(vk->keys()[0]->label(vk.get())) == "q");
         // Follow the mode even when its registration name says full-width.
         fixture.observations.clear();
         fixture.click(*vk, fixture.byLabel(*vk, "半角英数"));
@@ -742,7 +769,7 @@ int main() {
 
     test("mode-other-context", [&]() {
         fixture.addMozcModeActions();
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         fixture.observations.clear();
         fixture.setMozcMode("fcitx_mozc_alpha_full", fixture.second.get());
@@ -757,7 +784,7 @@ int main() {
 
     test("mode-other-input-method", [&]() {
         fixture.addMozcModeActions();
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         const auto row = fixture.modeRow(*vk);
         FCITX_ASSERT(row.size() == mozcModeLabels.size());
@@ -786,7 +813,7 @@ int main() {
 
     test("mode-row-follows-actions", [&]() {
         fixture.addMozcModeActions();
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         FCITX_ASSERT(fixture.modeRow(*vk).size() == mozcModeLabels.size());
         auto *first = fixture.modeAction("mozc-mode-hiragana");
@@ -795,7 +822,7 @@ int main() {
         FCITX_ASSERT(!vk->syncState());
         FCITX_ASSERT(fixture.modeRow(*vk).empty());
         FCITX_ASSERT(std::string(vk->keys()[0]->label(vk.get())) == "q");
-        FCITX_ASSERT(vk->size() == std::make_pair(660u, 200u));
+        FCITX_ASSERT(vk->size() == std::make_pair(870u, 200u));
         fixture.addMozcModeActions();
         FCITX_ASSERT(fixture.modeAction("mozc-mode-hiragana") != first);
         FCITX_ASSERT(!vk->syncState());
@@ -807,7 +834,7 @@ int main() {
 
     test("mode-row-matching-names", [&]() {
         fixture.addMozcModeActions(matchingModeActions);
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         const auto row = fixture.modeRow(*vk);
         FCITX_ASSERT(row.size() == mozcModeLabels.size());
@@ -824,11 +851,100 @@ int main() {
 
     test("mode-row-needs-modes", [&]() {
         fixture.addMozcModeActions(namelessModeActions);
-        auto vk = fixture.keyboard(fixture.context.get());
+        auto vk = fixture.keyboard(fixture.context.get(), true);
         FCITX_ASSERT(!vk->syncState());
         FCITX_ASSERT(fixture.modeRow(*vk).empty());
         FCITX_ASSERT(std::string(vk->keys()[0]->label(vk.get())) == "q");
-        FCITX_ASSERT(vk->size() == std::make_pair(660u, 200u));
+        FCITX_ASSERT(vk->size() == std::make_pair(870u, 200u));
+    });
+
+    test("anthy-layout-geometry", [&]() {
+        fixture.addMozcModeActions();
+        auto vk = fixture.keyboard(fixture.context.get());
+        vk->syncState();
+        AnthyKeyboard anthy;
+        anthy.updateKeys();
+        const auto check = [&]() {
+            auto &mozc = *vk->i18nKeyboard();
+            FCITX_ASSERT(vk->size() == std::make_pair(870u, 200u));
+            FCITX_ASSERT(keyPosition<BackSpaceKey>(mozc) == keyPosition<BackSpaceKey>(anthy));
+            FCITX_ASSERT(keyPosition<EnterKey>(mozc) == keyPosition<EnterKey>(anthy));
+            FCITX_ASSERT(keyPosition<SpaceKey>(mozc) == keyPosition<SpaceKey>(anthy));
+            FCITX_ASSERT(keyPosition<ShiftToggleKey>(mozc) == keyPosition<ShiftToggleKey>(anthy));
+            FCITX_ASSERT(keyPosition<LanguageSwitchKey>(mozc) == keyPosition<LanguageSwitchKey>(anthy));
+            FCITX_ASSERT(keyPosition<UpKey>(mozc) == keyPosition<UpKey>(anthy));
+            FCITX_ASSERT(keyPosition<DownKey>(mozc) == keyPosition<DownKey>(anthy));
+            FCITX_ASSERT(keyPosition<LeftKey>(mozc) == keyPosition<LeftKey>(anthy));
+            FCITX_ASSERT(keyPosition<RightKey>(mozc) == keyPosition<RightKey>(anthy));
+            FCITX_ASSERT(keyPosition<UpKey>(mozc) == std::make_pair(540u, 100u));
+            FCITX_ASSERT(keyPosition<DownKey>(mozc) == std::make_pair(540u, 150u));
+        };
+        check();
+        fixture.click(*vk, fixture.byType<MozcModeSwitchKey>(*vk));
+        check();
+        fixture.click(*vk, fixture.byType<MozcNumpadModeSwitchKey>(*vk));
+        check();
+        fixture.click(*vk, fixture.byType<MozcModeSwitchKey>(*vk));
+        check();
+    });
+
+    test("numpad-and-settings", [&]() {
+        fixture.addMozcModeActions();
+        auto vk = fixture.keyboard(fixture.context.get());
+        vk->syncState();
+        FCITX_ASSERT(fixture.modeRow(*vk).empty());
+        for (const auto *digit : {"0", "1", "2", "3", "4", "5", "6", "7", "8", "9"}) {
+            auto *key = fixture.byLabel(*vk, digit);
+            FCITX_ASSERT(dynamic_cast<NumberKey *>(key));
+            fixture.observations.clear();
+            fixture.observations.consume = true;
+            fixture.click(*vk, key);
+            FCITX_ASSERT(fixture.observations.engineKeys ==
+                std::vector<std::string>{std::string(digit) + ":press", std::string(digit) + ":release"});
+        }
+        fixture.click(*vk, fixture.byLabel(*vk, "#S"));
+        FCITX_ASSERT(fixture.modeRow(*vk).size() == 5);
+        FCITX_ASSERT(fixture.byLabel(*vk, "あ")->width() == 60);
+        FCITX_ASSERT(fixture.byLabel(*vk, "半角英数")->width() == 90);
+        fixture.click(*vk, fixture.byLabel(*vk, "ア"));
+        FCITX_ASSERT(fixture.observations.mozcMode == "fcitx_mozc_katakana_full");
+        fixture.click(*vk, fixture.byLabel(*vk, "#S"));
+        FCITX_ASSERT(fixture.modeRow(*vk).empty());
+        FCITX_ASSERT(fixture.byLabel(*vk, "7"));
+        FCITX_ASSERT(fixture.observations.mozcMode == "fcitx_mozc_katakana_full");
+    });
+
+    test("symbol-page-and-fullwidth-toggle", [&]() {
+        fixture.addMozcModeActions();
+        auto vk = fixture.keyboard(fixture.context.get());
+        vk->syncState();
+        auto *widthKey = fixture.byLabel(*vk, "全角");
+        FCITX_ASSERT(fixture.drawnAsOn(*vk, widthKey));
+        FCITX_ASSERT(widthKey->repeatCapability() != RepeatCapability::Repeatable);
+        fixture.observations.clear();
+        fixture.click(*vk, widthKey);
+        FCITX_ASSERT(fixture.observations.mozcMode == "fcitx_mozc_alpha_half");
+        FCITX_ASSERT(fixture.observations.actionActivations.size() == 1);
+        FCITX_ASSERT(!fixture.drawnAsOn(*vk, widthKey));
+        fixture.click(*vk, widthKey);
+        FCITX_ASSERT(fixture.observations.mozcMode == "fcitx_mozc_hiragana");
+        fixture.setMozcMode("fcitx_mozc_katakana_full", fixture.context.get());
+        fixture.click(*vk, widthKey);
+        FCITX_ASSERT(fixture.observations.mozcMode == "fcitx_mozc_alpha_half");
+        fixture.click(*vk, fixture.byLabel(*vk, "#S"));
+        fixture.click(*vk, fixture.byLabel(*vk, "全角"));
+        FCITX_ASSERT(fixture.observations.mozcMode == "fcitx_mozc_katakana_full");
+        fixture.click(*vk, fixture.byLabel(*vk, "A#"));
+        FCITX_ASSERT(vk->i18nKeyboard<MozcKeyboard>()->mode() == MozcKeyboardMode::Mark);
+        fixture.observations.clear();
+        fixture.observations.consume = true;
+        fixture.click(*vk, fixture.byLabel(*vk, "「"));
+        FCITX_ASSERT(fixture.observations.engineKeys ==
+            std::vector<std::string>{"bracketleft:press", "bracketleft:release"});
+        FCITX_ASSERT(fixture.observations.commits.empty());
+        fixture.click(*vk, fixture.byLabel(*vk, "A#"));
+        FCITX_ASSERT(fixture.byLabel(*vk, "q"));
+        FCITX_ASSERT(vk->size() == std::make_pair(870u, 200u));
     });
 
     std::cout << cases << " cases passed" << std::endl;

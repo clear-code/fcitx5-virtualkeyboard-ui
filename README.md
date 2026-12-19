@@ -80,6 +80,7 @@ IM switching and focus changes within an application. The five character-type
 modes produced the expected text, and their selection display followed external
 mode changes. Anthy regression checks matched the pre-change module in both
 builds. Application restart and Mozc addon unload/reload remain unverified.
+These runtime checks predate the Anthy-style layout revision below.
 
 The mode tests used a temporary HOME and XDG directories, a private session
 bus and a separate display. File tracing showed no access to the real HOME's
@@ -118,11 +119,14 @@ selection uses a Custom `.ext.json` file and does not select a standard
 language JSON.
 
 Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
-requires Anthy-specific state and key classes. A mode row is available when
-the addon exposes all five character-type actions: hiragana, full/half-width
-katakana and full/half-width alphanumeric. Romaji/kana typing-method switching
+requires Anthy-specific state and key classes. Its four-row layout follows
+Anthy, including the right-hand number pad and aligned cursor keys. `A#`
+switches letters/symbols; `#S` switches the number pad to compact mode controls
+(あ/ア/ｱ and half/full-width alphanumeric). The mode controls require all five
+Mozc actions. `全角` switches between the previous Japanese mode and half-width
+ASCII. Romaji/kana typing-method switching
 is not supported. Like the Anthy keyboard, it has no Escape key; use Backspace
-to cancel a conversion.
+to cancel a conversion. The revised layout still requires hardware validation.
 
 ## Key repeat
 

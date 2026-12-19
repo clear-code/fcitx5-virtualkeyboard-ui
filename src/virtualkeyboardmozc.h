@@ -16,6 +16,9 @@
 namespace fcitx {
 namespace virtualkeyboardui {
 
+enum class MozcKeyboardMode { Text, Mark };
+enum class MozcNumpadMode { Number, Setting };
+
 /// Mode selector whose checked state comes from the Mozc action.
 class MozcModeKey : public ToggleKey {
 public:
@@ -31,7 +34,39 @@ private:
     const char *label_;
 };
 
-/// Built-in Japanese keyboard with an optional Mozc mode row.
+class MozcModeSwitchKey : public SwitchKey {
+public:
+    const char *label(VirtualKeyboard *) const override { return "A#"; }
+
+protected:
+    int numberOfStates() const override { return 2; }
+    const char *stateLabel(int index) const override { return index ? "#" : "A"; }
+    void switchState(VirtualKeyboard *keyboard, InputContext *) override;
+    int currentIndex(VirtualKeyboard *keyboard) override;
+};
+
+class MozcNumpadModeSwitchKey : public SwitchKey {
+public:
+    const char *label(VirtualKeyboard *) const override { return "#S"; }
+
+protected:
+    int numberOfStates() const override { return 2; }
+    const char *stateLabel(int index) const override { return index ? "S" : "#"; }
+    void switchState(VirtualKeyboard *keyboard, InputContext *) override;
+    int currentIndex(VirtualKeyboard *keyboard) override;
+};
+
+class MozcZenkakuHankakuKey : public ToggleKey {
+public:
+    MozcZenkakuHankakuKey() { setFontSize(18); }
+    const char *label(VirtualKeyboard *) const override { return "全角"; }
+
+protected:
+    void toggle(VirtualKeyboard *keyboard, InputContext *) override;
+    bool isOn(VirtualKeyboard *keyboard) override;
+};
+
+/// Anthy-style Japanese keyboard with a number/settings panel.
 class MozcKeyboard : public I18nKeyboard {
 public:
     KeyboardType type() const override { return KeyboardType::Mozc; };
@@ -39,6 +74,11 @@ public:
     const std::string languageCode() const override { return "ja"; }
     ~MozcKeyboard() override;
     void updateKeys() override;
+    void switchMode();
+    void switchNumpadMode();
+    void toggleZenkakuHankaku(VirtualKeyboard *keyboard);
+    MozcKeyboardMode mode() const { return mode_; }
+    MozcNumpadMode numpadMode() const { return numpadMode_; }
     void syncState(
         VirtualKeyboard *keyboard,
         const std::string &currentInputMethodName
@@ -48,14 +88,19 @@ private:
     void attachModeActions(VirtualKeyboard *keyboard);
     void detachModeActions();
     void modeActionUpdated(VirtualKeyboard *keyboard, InputContext *inputContext);
-    bool modeRowAvailable() const;
+    bool modeActionsAvailable() const;
     void setTextKeys();
+    void appendSideKeys(unsigned int row);
 
     VirtualKeyboard *keyboard_ = nullptr;
     // Actions and connections share the modeKeys order.
     std::vector<Action *> connectedActions_;
     std::vector<Connection> modeActionConnections_;
-    bool modeRowBuilt_ = false;
+    bool modeControlsBuilt_ = false;
+    MozcKeyboardMode mode_ = MozcKeyboardMode::Text;
+    MozcNumpadMode numpadMode_ = MozcNumpadMode::Number;
+    // Return target for the width toggle; read the current mode from Mozc actions.
+    const char *japaneseMode_ = "fcitx_mozc_hiragana";
 };
 
 } // namespace virtualkeyboardui
