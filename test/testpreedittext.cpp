@@ -27,4 +27,27 @@ int main() {
     FCITX_ASSERT(keyboardPreedit(panel, false).empty());
     panel.reset();
     FCITX_ASSERT(keyboardPreedit(panel, true).empty());
+
+    for (const auto *hint : {"[Tabキーで選択]", "Tabキーで選択"}) {
+        panel.setAuxUp(Text(hint));
+        FCITX_ASSERT(keyboardAuxUp(panel, "mozc").empty());
+        FCITX_ASSERT(keyboardAuxUp(panel, "anthy").toString() == hint);
+        FCITX_ASSERT(keyboardAuxUp(panel, "").toString() == hint);
+        FCITX_ASSERT(panel.auxUp().toString() == hint);
+    }
+    Text auxiliary("1/10", TextFormatFlag::Underline);
+    auxiliary.setCursor(1);
+    panel.setAuxUp(auxiliary);
+    auto aux = keyboardAuxUp(panel, "mozc");
+    FCITX_ASSERT(aux.toString() == "1/10");
+    FCITX_ASSERT(aux.formatAt(0) == auxiliary.formatAt(0));
+    FCITX_ASSERT(aux.cursor() == auxiliary.cursor());
+
+    panel.setClientPreedit(client);
+    panel.setAuxUp(Text("[Tabキーで選択]"));
+    FCITX_ASSERT(keyboardAuxUp(panel, "mozc").empty());
+    FCITX_ASSERT(keyboardPreedit(panel, true).toString() == client.toString());
+    FCITX_ASSERT(keyboardPreedit(panel, true).cursor() == client.cursor());
+    panel.reset();
+    FCITX_ASSERT(keyboardAuxUp(panel, "mozc").empty());
 }

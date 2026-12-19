@@ -288,7 +288,8 @@ void InputWindow::update(InputContext *inputContext) {
     cursor_ = -1;
     auto preedit = instance->outputFilter(
         inputContext, keyboardPreedit(inputPanel, *parent_->config().showPreedit));
-    auto auxUp = instance->outputFilter(inputContext, inputPanel.auxUp());
+    auto auxUp = instance->outputFilter(
+        inputContext, keyboardAuxUp(inputPanel, instance->inputMethod(inputContext)));
     pango_layout_set_single_paragraph_mode(upperLayout_.get(), true);
     setTextToLayout(inputContext, upperLayout_.get(), nullptr, nullptr,
                     {auxUp, preedit});
