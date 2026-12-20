@@ -9,7 +9,7 @@ On X11, it partially works but not yet perfect, need further work.
 Currently following languages/layouts are supported:
 
 * English (using keyboard-us)
-* Japanese (using fcitx5-anthy)
+* Japanese (using fcitx5-anthy or fcitx5-mozc)
 * Korean (using fcitx5-hangul)
 * Rusian (using keyboard-ru)
 * Simplified Chinese (using fcitx5-chinese-addons)
@@ -46,6 +46,17 @@ sends it to the application. Application-side preedit is left unchanged.
 Set `ShowPreedit=False` in `conf/classicui.conf` under the Fcitx5 configuration
 directory to hide preedit on the keyboard only. Candidates remain visible.
 
+## Physical key hints
+
+Mozc describes the physical keys its candidate window uses, such as the "Tab to
+select" footer and the "press Escape to go back" note of its usage view. Those
+descriptions are hidden on the keyboard by default, since the keyboard has no
+such keys; the candidate index that follows the description is kept. Set
+`ShowPhysicalKeyHints=True` in `conf/classicui.conf` under the Fcitx5
+configuration directory to show them again. Preedit, candidates and the text of
+other input methods are never changed. While the usage view is open, tapping its
+description returns to the candidates.
+
 ## How to build
 
 ```console
@@ -59,33 +70,20 @@ A linker supporting the export allowlist (an anonymous version script) is
 required and checked by a configure-time link test; no target executable is
 run, including when cross-compiling. This preventive export minimization is
 not applied on non-Linux platforms. Public APIs, registration strings and
-protocol wire names are unchanged. Loading the module and running the UI
-after this change have not yet been verified.
+protocol wire names are unchanged.
 
 ## Verified range
 
-Existing runtime checks used Fcitx5 5.1.6 and 5.1.24 on a PC with Xvfb,
-Weston 13 and a virtual mouse. They covered the built-in path with
-`ENABLE_CUSTOM_LAYOUT=OFF`, the standard US and Anthy JSON path with the
-option ON, and an explicitly selected US `us.ext.json` Custom layout.
-They do not establish runtime success for all six language JSON layouts.
-Russian, Korean, Pinyin and Chewing with their real input methods remain
-unverified. The checks used X11 OFF and Wayland ON. RZ/G2L remains
-unverified.
-The current candidate has not itself been built or runtime-loaded; the
-runtime checks above used an earlier candidate. Real devices, real touch,
-real mouse input and physical keys are not verified.
+Runtime checks under Weston have covered US and Anthy layouts, a selected
+Custom layout, and Mozc input, conversion and character-type switching.
+These checks do not cover every layout or input method. X11 support is
+build-verified only.
 
-X11 support was only build-verified: with `ENABLE_X11=ON` the module compiled
-and linked against the Fcitx5 5.1.6 / 5.1.24 public headers (this requires the
-`FCITX_XCB_EWMH` definition, as the bundled classicui in Fcitx5 also uses).
-X11 runtime behavior has not been tested. Other environments not listed above
-are also unverified.
+Unit tests require both `ENABLE_CUSTOM_LAYOUT=ON` and `BUILD_TESTING=ON`.
 
 When running under Weston, launching fcitx5 with
 `--ui virtualkeyboardui --disable classicui` avoids binding the input panel twice
-(the built-in classicui and this module). That is a setting for the current
-Weston test setup, not a product configuration asserted for all environments.
+(the built-in classicui and this module).
 
 ## Custom keyboard layouts (status)
 
@@ -100,6 +98,15 @@ Custom layouts are a separate path, selected explicitly through
 list, the example config and the current constraints. A `layouts.conf`
 selection uses a Custom `.ext.json` file and does not select a standard
 language JSON.
+
+Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
+requires Anthy-specific state and key classes. Its four-row layout follows
+Anthy, including the right-hand number pad and aligned cursor keys. `A#`
+switches letters/symbols; `#S` switches the number pad to compact mode controls
+(あ/ア/ｱ and half/full-width alphanumeric). The mode controls require all five
+Mozc actions. `全角` switches between the previous Japanese mode and half-width
+ASCII. Romaji/kana typing-method switching is not supported. Like the Anthy
+keyboard, it has no Escape key; use Backspace to cancel a conversion.
 
 ## Key repeat
 
