@@ -158,6 +158,23 @@ Limitations:
   the first Left-arrow press did not move the cursor in the tests; the
   cause is unresolved.
 
+## Known issues
+
+### Configuration shared with ClassicUI
+
+This UI was originally derived from Fcitx5's ClassicUI and still reads and
+writes its configuration file, `conf/classicui.conf`. Options specific to
+the virtual keyboard, such as `ShowPreedit`, `ShowPhysicalKeyHints` and the
+repeat settings, are stored alongside inherited UI settings. Common
+settings are not isolated between the two UIs.
+
+We plan to introduce `conf/virtualkeyboardui.conf` in a forthcoming 5.1.x
+release, with a migration path for existing settings. The new user
+configuration will take precedence; if it does not exist, settings will be
+inherited from `conf/classicui.conf`. Subsequent saves will use only the new
+file, leaving `conf/classicui.conf` unchanged. This separation is not yet
+implemented.
+
 ## Example Configuration
 
 `~/.config/fcitx5/profile`
