@@ -1,4 +1,4 @@
-# fcitx5-virutalkeyboard-ui
+# fcitx5-virtualkeyboard-ui
 
 ## What's this?
 
@@ -11,7 +11,7 @@ Currently following languages/layouts are supported:
 * English (using keyboard-us)
 * Japanese (using fcitx5-anthy or fcitx5-mozc)
 * Korean (using fcitx5-hangul)
-* Rusian (using keyboard-ru)
+* Russian (using keyboard-ru)
 * Simplified Chinese (using fcitx5-chinese-addons)
 * Traditional Chinese (using fcitx5-chewing)
 
@@ -39,24 +39,6 @@ Optionally Fcitx5's inputmethod addons listed above are also required to support
 In Yocto environment, you can use [meta-inputmethod](https://gitlab.com/clear-code/meta-inputmethod) to install these prerequisites.
 The yocto recipe for fcitx5-virtualkeyboard-ui itself isn's published. If you need it, please contact us.
 
-## Preedit display
-
-The keyboard shows preedit text by default, including when the input method
-sends it to the application. Application-side preedit is left unchanged.
-Set `ShowPreedit=False` in `conf/classicui.conf` under the Fcitx5 configuration
-directory to hide preedit on the keyboard only. Candidates remain visible.
-
-## Physical key hints
-
-Mozc describes the physical keys its candidate window uses, such as the "Tab to
-select" footer and the "press Escape to go back" note of its usage view. Those
-descriptions are hidden on the keyboard by default, since the keyboard has no
-such keys; the candidate index that follows the description is kept. Set
-`ShowPhysicalKeyHints=True` in `conf/classicui.conf` under the Fcitx5
-configuration directory to show them again. Preedit, candidates and the text of
-other input methods are never changed. While the usage view is open, tapping its
-description returns to the candidates.
-
 ## How to build
 
 ```console
@@ -72,48 +54,48 @@ run, including when cross-compiling. This preventive export minimization is
 not applied on non-Linux platforms. Public APIs, registration strings and
 protocol wire names are unchanged.
 
-## Verified range
-
-Runtime checks under Weston have covered US and Anthy layouts, a selected
-Custom layout, and Mozc input, conversion and character-type switching.
-These checks do not cover every layout or input method. X11 support is
-build-verified only.
+To build the JSON layout loader and install the layout data under
+`<PkgData>/virtualkeyboardui/`, pass `-DENABLE_CUSTOM_LAYOUT=ON` to the
+first CMake command. This option is OFF by default.
 
 Unit tests require both `ENABLE_CUSTOM_LAYOUT=ON` and `BUILD_TESTING=ON`.
+
+## Runtime configuration
+
+### Starting Fcitx5 under Weston
 
 When running under Weston, launching fcitx5 with
 `--ui virtualkeyboardui --disable classicui` avoids binding the input panel twice
 (the built-in classicui and this module).
 
-## Custom keyboard layouts (status)
+### Keyboard display and key repeat
 
-`ENABLE_CUSTOM_LAYOUT` (default OFF) builds the JSON layout loader and installs
-the layout data under `<PkgData>/virtualkeyboardui/`. With this option ON, the
-standard language JSON path is connected for US (`us.json`), Russian (`ru.json`),
-Korean (`ko.json`), Pinyin (`zh_CN.json`), Chewing (`zh_TW.json`) and Anthy
-(`ja.json`). If a standard JSON cannot be obtained or parsed, or its selected
-layer fails strict validation, that keyboard state uses its built-in arrays.
-Custom layouts are a separate path, selected explicitly through
-`layouts.conf`; see `src/keyboards/README.md` (`README.ja.md`) for the data
-list, the example config and the current constraints. A `layouts.conf`
-selection uses a Custom `.ext.json` file and does not select a standard
-language JSON.
+Edit `conf/classicui.conf` in the Fcitx5 configuration directory
+(normally `~/.config/fcitx5/conf/classicui.conf`) and restart Fcitx5.
+This file is [shared with ClassicUI](#configuration-shared-with-classicui).
 
-Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
-requires Anthy-specific state and key classes. Its four-row layout follows
-Anthy, including the right-hand number pad and aligned cursor keys. `A#`
-switches letters/symbols; `#S` switches the number pad to compact mode controls
-(あ/ア/ｱ and half/full-width alphanumeric). The mode controls require all five
-Mozc actions. `全角` switches between the previous Japanese mode and half-width
-ASCII. Romaji/kana typing-method switching is not supported. Like the Anthy
-keyboard, it has no Escape key; use Backspace to cancel a conversion.
+#### Preedit display
 
-## Key repeat
+The keyboard shows preedit text by default, including when the input method
+sends it to the application. Set `ShowPreedit=False` to hide preedit on the
+keyboard only. Application-side preedit is unchanged and candidates remain
+visible.
+
+#### Physical key hints
+
+Mozc describes the physical keys its candidate window uses, such as the "Tab to
+select" footer and the "press Escape to go back" note of its usage view. Those
+descriptions are hidden on the keyboard by default, since the keyboard has no
+such keys; the candidate index that follows the description is kept. Set
+`ShowPhysicalKeyHints=True` to show them again. Preedit, candidates and the
+text of other input methods are never changed. While the usage view is open,
+tapping its description returns to the candidates.
+
+#### Key repeat
 
 Hold a key to repeat it after a 400 ms delay. This feature is disabled
 by default. To enable deletion, cursor movement and text repetition,
-add the following to `~/.config/fcitx5/conf/classicui.conf` and restart
-Fcitx:
+add the following to `conf/classicui.conf`:
 
 ```ini
 RepeatRate=40
@@ -150,32 +132,31 @@ Limitations:
 - Available only when the keyboard is displayed using Wayland, not X11.
 - Repeat does not start while the on-screen Shift latch is on.
 - The 400 ms delay is fixed; desktop repeat settings are not used.
-- Runtime checks used a virtual mouse with Weston 13 and Fcitx 5.1.6
-  and 5.1.24. Real touch/mouse input, other clients and many IM-specific
-  interactions remain unverified.
-- With Shift latched, Backspace can still delete extra committed text;
-  disabling repeat does not fix this existing issue. In weston-editor,
-  the first Left-arrow press did not move the cursor in the tests; the
-  cause is unresolved.
 
-## Known issues
+### Custom keyboard layouts
 
-### Configuration shared with ClassicUI
+With `ENABLE_CUSTOM_LAYOUT=ON`, the keyboard loads standard JSON layouts for
+US (`us.json`), Russian (`ru.json`), Korean (`ko.json`), Pinyin (`zh_CN.json`),
+Chewing (`zh_TW.json`) and Anthy (`ja.json`). If a standard JSON cannot be
+obtained or parsed, or its selected layer fails strict validation, that
+keyboard state uses its built-in arrays.
 
-This UI was originally derived from Fcitx5's ClassicUI and still reads and
-writes its configuration file, `conf/classicui.conf`. Options specific to
-the virtual keyboard, such as `ShowPreedit`, `ShowPhysicalKeyHints` and the
-repeat settings, are stored alongside inherited UI settings. Common
-settings are not isolated between the two UIs.
+Use `layouts.conf` to select a custom `.ext.json` file. Standard language
+JSON files cannot be selected through `layouts.conf`. For the list of files,
+an example configuration and current constraints, see the keyboard layout
+documentation in [English](src/keyboards/README.md) or
+[Japanese](src/keyboards/README.ja.md).
 
-We plan to introduce `conf/virtualkeyboardui.conf` in a forthcoming 5.1.x
-release, with a migration path for existing settings. The new user
-configuration will take precedence; if it does not exist, settings will be
-inherited from `conf/classicui.conf`. Subsequent saves will use only the new
-file, leaving `conf/classicui.conf` unchanged. This separation is not yet
-implemented.
+Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
+requires Anthy-specific state and key classes. Its four-row layout follows
+Anthy, including the right-hand number pad and aligned cursor keys. `A#`
+switches letters/symbols; `#S` switches the number pad to compact mode controls
+(あ/ア/ｱ and half/full-width alphanumeric). The mode controls require all five
+Mozc actions. `全角` switches between the previous Japanese mode and half-width
+ASCII. Romaji/kana typing-method switching is not supported. Like the Anthy
+keyboard, it has no Escape key; use Backspace to cancel a conversion.
 
-## Example Configuration
+### Example Fcitx5 configuration
 
 `~/.config/fcitx5/profile`
 ```ini
@@ -306,3 +287,38 @@ Layout=
 ShowInputMethodInformation=False
 ...
 ```
+
+## Verified range
+
+Runtime checks under Weston have covered US and Anthy layouts, a selected
+Custom layout, and Mozc input, conversion and character-type switching.
+These checks do not cover every layout or input method. X11 support is
+build-verified only.
+
+Key repeat was tested with a virtual mouse on Weston 13 and Fcitx 5.1.6
+and 5.1.24. Real touch/mouse input, other clients and many IM-specific
+interactions remain unverified.
+
+## Known issues
+
+### Backspace and Left arrow
+
+With Shift latched, Backspace can still delete extra committed text;
+disabling repeat does not fix this existing issue. In weston-editor,
+the first Left-arrow press did not move the cursor in the tests; the
+cause is unresolved.
+
+### Configuration shared with ClassicUI
+
+This UI was originally derived from Fcitx5's ClassicUI and still reads and
+writes its configuration file, `conf/classicui.conf`. Options specific to
+the virtual keyboard, such as `ShowPreedit`, `ShowPhysicalKeyHints` and the
+repeat settings, are stored alongside inherited UI settings. Common
+settings are not isolated between the two UIs.
+
+We plan to introduce `conf/virtualkeyboardui.conf` in a forthcoming 5.1.x
+release, with a migration path for existing settings. The new user
+configuration will take precedence; if it does not exist, settings will be
+inherited from `conf/classicui.conf`. Subsequent saves will use only the new
+file, leaving `conf/classicui.conf` unchanged. This separation is not yet
+implemented.
