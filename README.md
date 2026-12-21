@@ -62,103 +62,13 @@ Unit tests require both `ENABLE_CUSTOM_LAYOUT=ON` and `BUILD_TESTING=ON`.
 
 ## Runtime configuration
 
-### Starting Fcitx5 under Weston
-
-When running under Weston, launching fcitx5 with
-`--ui virtualkeyboardui --disable classicui` avoids binding the input panel twice
-(the built-in classicui and this module).
-
-### Keyboard display and key repeat
-
-Edit `conf/classicui.conf` in the Fcitx5 configuration directory
-(normally `~/.config/fcitx5/conf/classicui.conf`) and restart Fcitx5.
-This file is [shared with ClassicUI](#configuration-shared-with-classicui).
-
-#### Preedit display
-
-The keyboard shows preedit text by default, including when the input method
-sends it to the application. Set `ShowPreedit=False` to hide preedit on the
-keyboard only. Application-side preedit is unchanged and candidates remain
-visible.
-
-#### Physical key hints
-
-Mozc describes the physical keys its candidate window uses, such as the "Tab to
-select" footer and the "press Escape to go back" note of its usage view. Those
-descriptions are hidden on the keyboard by default, since the keyboard has no
-such keys; the candidate index that follows the description is kept. Set
-`ShowPhysicalKeyHints=True` to show them again. Preedit, candidates and the
-text of other input methods are never changed. While the usage view is open,
-tapping its description returns to the candidates.
-
-#### Key repeat
-
-Hold a key to repeat it after a 400 ms delay. This feature is disabled
-by default. To enable deletion, cursor movement and text repetition,
-add the following to `conf/classicui.conf`:
-
-```ini
-RepeatRate=40
-
-[RepeatGroups]
-0=Delete
-1=Cursor
-2=Text
-```
-
-`RepeatRate` is repeats per second (maximum 100); set it to `0` to
-disable repeat. List the desired group names in `[RepeatGroups]`, using
-consecutive entries starting at `0`:
-
-| Group | Keys |
-| --- | --- |
-| Delete | Backspace, Delete |
-| Cursor | Arrow keys, Home, End, Page Up, Page Down |
-| Text | Letters, digits, punctuation |
-| Composition | Space, Enter (not runtime-tested) |
-
-For deletion only, keep just `0=Delete`. An empty list enables no
-groups. Names are case-sensitive; order and duplicates do not affect
-the selected groups. Unknown names are ignored with a warning. Not all
-layout-specific keys support repetition. Shift and layout/language
-switch keys do not repeat.
-
-Release the key or move outside it to stop. Leaving the panel,
-switching focus or hiding the panel also cancels repeat. Press again
-to start a new repeat; returning to the key does not resume it.
-
-Limitations:
-
-- Available only when the keyboard is displayed using Wayland, not X11.
-- Repeat does not start while the on-screen Shift latch is on.
-- The 400 ms delay is fixed; desktop repeat settings are not used.
-
-### Custom keyboard layouts
-
-With `ENABLE_CUSTOM_LAYOUT=ON`, the keyboard loads standard JSON layouts for
-US (`us.json`), Russian (`ru.json`), Korean (`ko.json`), Pinyin (`zh_CN.json`),
-Chewing (`zh_TW.json`) and Anthy (`ja.json`). If a standard JSON cannot be
-obtained or parsed, or its selected layer fails strict validation, that
-keyboard state uses its built-in arrays.
-
-Use `layouts.conf` to select a custom `.ext.json` file. Standard language
-JSON files cannot be selected through `layouts.conf`. For the list of files,
-an example configuration and current constraints, see the keyboard layout
-documentation in [English](src/keyboards/README.md) or
-[Japanese](src/keyboards/README.ja.md).
-
-Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
-requires Anthy-specific state and key classes. Its four-row layout follows
-Anthy, including the right-hand number pad and aligned cursor keys. `A#`
-switches letters/symbols; `#S` switches the number pad to compact mode controls
-(あ/ア/ｱ and half/full-width alphanumeric). The mode controls require all five
-Mozc actions. `全角` switches between the previous Japanese mode and half-width
-ASCII. Romaji/kana typing-method switching is not supported. Like the Anthy
-keyboard, it has no Escape key; use Backspace to cancel a conversion.
-
 ### Example Fcitx5 configuration
 
+Before starting Fcitx5, add the input methods you want to use to your
+Fcitx5 profile. The example below defines one group per language.
+
 `~/.config/fcitx5/profile`
+
 ```ini
 [Groups/0]
 # Group Name
@@ -287,6 +197,125 @@ Layout=
 ShowInputMethodInformation=False
 ...
 ```
+
+### Starting Fcitx5 under Weston
+
+Weston's `[input-method]` section takes an executable path. Use a shell
+script to pass the UI options to Fcitx5. Disabling the built-in ClassicUI
+prevents both UIs from trying to bind the same input panel.
+
+Save the following as `~/.local/bin/fcitx5-launch` (create the directory
+if needed). Adjust the path to `fcitx5` if it is installed elsewhere.
+
+```sh
+#!/bin/sh
+exec /usr/bin/fcitx5 --ui virtualkeyboardui --disable classicui "$@"
+```
+
+Make the script executable:
+
+```console
+$ chmod +x ~/.local/bin/fcitx5-launch
+```
+
+Add or update the `[input-method]` section in `~/.config/weston.ini`.
+Replace `/home/alice` with your home directory so that `path` contains
+the absolute path to the script.
+
+```ini
+[input-method]
+path=/home/alice/.local/bin/fcitx5-launch
+```
+
+Restart Weston to launch Fcitx5 with the new settings.
+
+### Keyboard display and key repeat
+
+Edit `conf/classicui.conf` in the Fcitx5 configuration directory
+(normally `~/.config/fcitx5/conf/classicui.conf`) and restart Fcitx5.
+This file is [shared with ClassicUI](#configuration-shared-with-classicui).
+
+#### Preedit display
+
+The keyboard shows preedit text by default, including when the input method
+sends it to the application. Set `ShowPreedit=False` to hide preedit on the
+keyboard only. Application-side preedit is unchanged and candidates remain
+visible.
+
+#### Physical key hints
+
+Mozc describes the physical keys its candidate window uses, such as the "Tab to
+select" footer and the "press Escape to go back" note of its usage view. Those
+descriptions are hidden on the keyboard by default, since the keyboard has no
+such keys; the candidate index that follows the description is kept. Set
+`ShowPhysicalKeyHints=True` to show them again. Preedit, candidates and the
+text of other input methods are never changed. While the usage view is open,
+tapping its description returns to the candidates.
+
+#### Key repeat
+
+Hold a key to repeat it after a 400 ms delay. This feature is disabled
+by default. To enable deletion, cursor movement and text repetition,
+add the following to `conf/classicui.conf`:
+
+```ini
+RepeatRate=40
+
+[RepeatGroups]
+0=Delete
+1=Cursor
+2=Text
+```
+
+`RepeatRate` is repeats per second (maximum 100); set it to `0` to
+disable repeat. List the desired group names in `[RepeatGroups]`, using
+consecutive entries starting at `0`:
+
+| Group | Keys |
+| --- | --- |
+| Delete | Backspace, Delete |
+| Cursor | Arrow keys, Home, End, Page Up, Page Down |
+| Text | Letters, digits, punctuation |
+| Composition | Space, Enter (not runtime-tested) |
+
+For deletion only, keep just `0=Delete`. An empty list enables no
+groups. Names are case-sensitive; order and duplicates do not affect
+the selected groups. Unknown names are ignored with a warning. Not all
+layout-specific keys support repetition. Shift and layout/language
+switch keys do not repeat.
+
+Release the key or move outside it to stop. Leaving the panel,
+switching focus or hiding the panel also cancels repeat. Press again
+to start a new repeat; returning to the key does not resume it.
+
+Limitations:
+
+- Available only when the keyboard is displayed using Wayland, not X11.
+- Repeat does not start while the on-screen Shift latch is on.
+- The 400 ms delay is fixed; desktop repeat settings are not used.
+
+### Custom keyboard layouts
+
+With `ENABLE_CUSTOM_LAYOUT=ON`, the keyboard loads standard JSON layouts for
+US (`us.json`), Russian (`ru.json`), Korean (`ko.json`), Pinyin (`zh_CN.json`),
+Chewing (`zh_TW.json`) and Anthy (`ja.json`). If a standard JSON cannot be
+obtained or parsed, or its selected layer fails strict validation, that
+keyboard state uses its built-in arrays.
+
+Use `layouts.conf` to select a custom `.ext.json` file. Standard language
+JSON files cannot be selected through `layouts.conf`. For the list of files,
+an example configuration and current constraints, see the keyboard layout
+documentation in [English](src/keyboards/README.md) or
+[Japanese](src/keyboards/README.ja.md).
+
+Mozc uses built-in keys in both builds, not either JSON path: `ja.json`
+requires Anthy-specific state and key classes. Its four-row layout follows
+Anthy, including the right-hand number pad and aligned cursor keys. `A#`
+switches letters/symbols; `#S` switches the number pad to compact mode controls
+(あ/ア/ｱ and half/full-width alphanumeric). The mode controls require all five
+Mozc actions. `全角` switches between the previous Japanese mode and half-width
+ASCII. Romaji/kana typing-method switching is not supported. Like the Anthy
+keyboard, it has no Escape key; use Backspace to cancel a conversion.
 
 ## Verified range
 
